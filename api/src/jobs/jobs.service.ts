@@ -7,6 +7,12 @@ import { join } from 'node:path';
 import { MediaItem } from 'src/media-item/entities/media-item.entity';
 import { In, Repository } from 'typeorm';
 
+/**
+ * If a larger share than this looks orphaned, the upload directory or database
+ * is probably missing or wrong, so cleanup must not delete anything.
+ */
+const MAX_ORPHAN_RATIO = 0.2;
+
 @Injectable()
 export class JobsService {
     private readonly logger = new Logger(JobsService.name);
@@ -44,15 +50,13 @@ export class JobsService {
             return { count: 0 };
         }
 
+        const uploadedFiles = await this.listUploadedFiles();
+        if (!uploadedFiles) return { count: 0 };
+
+        const existingFiles = new Set(uploadedFiles);
         const orphanedIDs: string[] = [];
         for (const item of allItems) {
-            const exists = await this.accessFileOrDir(
-                join(
-                    this.configService.get('UPLOAD_DIRECTORY')!,
-                    `${item.id}.${item.extension}`,
-                ),
-            );
-            if (!exists) {
+            if (!existingFiles.has(`${item.id}.${item.extension}`)) {
                 this.logger.warn(`Orphan detected: ${item.id}`);
                 orphanedIDs.push(item.id);
             }
@@ -60,6 +64,13 @@ export class JobsService {
 
         if (orphanedIDs.length < 1) {
             this.logger.log(`No orphaned records found.`);
+            return { count: 0 };
+        }
+
+        if (orphanedIDs.length / allItems.length > MAX_ORPHAN_RATIO) {
+            this.logger.error(
+                `${orphanedIDs.length} of ${allItems.length} media items have no file. Skipping cleanup, check that the upload directory is mounted correctly.`,
+            );
             return { count: 0 };
         }
 
@@ -77,7 +88,11 @@ export class JobsService {
      */
     async cleanupOrphanedFiles(): Promise<{ count: number }> {
         this.logger.log('Starting scan for orphaned files on disk.');
-        const storagePath = this.configService.get('UPLOAD_DIRECTORY')!;
+
+        // List files before loading records, so that an item uploaded in between
+        // isn't mistaken for an orphan.
+        const uploadedFiles = await this.listUploadedFiles();
+        if (!uploadedFiles) return { count: 0 };
 
         const allItems = await this.mediaItemRepository.find({
             select: ['id', 'extension'],
@@ -86,20 +101,19 @@ export class JobsService {
             allItems.map((i) => `${i.id}.${i.extension}`),
         );
 
-        const itemInUploadDirectory = await readdir(storagePath, {
-            withFileTypes: true,
-        });
-        const orphanedFiles: string[] = [];
-        for (const item of itemInUploadDirectory) {
-            if (item.isDirectory()) continue;
-
-            if (!knownPaths.has(item.name)) {
-                orphanedFiles.push(item.name);
-            }
-        }
+        const orphanedFiles = uploadedFiles.filter(
+            (name) => !knownPaths.has(name),
+        );
 
         if (orphanedFiles.length < 1) {
             this.logger.log('No orphaned files found.');
+            return { count: 0 };
+        }
+
+        if (orphanedFiles.length / uploadedFiles.length > MAX_ORPHAN_RATIO) {
+            this.logger.error(
+                `${orphanedFiles.length} of ${uploadedFiles.length} uploaded files have no media item. Skipping cleanup, check that the database is intact.`,
+            );
             return { count: 0 };
         }
 
@@ -149,6 +163,26 @@ export class JobsService {
             }
         } catch (e) {
             this.logger.log(`Failed to delete orphan ${filePath}:`, e);
+        }
+    }
+
+    /**
+     * Lists the files directly inside the upload directory, or returns null if
+     * it can't be read.
+     */
+    private async listUploadedFiles(): Promise<string[] | null> {
+        const uploadDirectory =
+            this.configService.get<string>('UPLOAD_DIRECTORY')!;
+        try {
+            const entries = await readdir(uploadDirectory, {
+                withFileTypes: true,
+            });
+            return entries.filter((e) => !e.isDirectory()).map((e) => e.name);
+        } catch (e) {
+            this.logger.error(
+                `Unable to read upload directory ${uploadDirectory}, skipping cleanup: ${e}`,
+            );
+            return null;
         }
     }
 
