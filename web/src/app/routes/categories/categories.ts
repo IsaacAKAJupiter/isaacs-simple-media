@@ -6,6 +6,7 @@ import {
   inject,
   signal,
   viewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -22,6 +23,7 @@ import { ConfigService } from '../../services/config';
   selector: 'app-categories',
   imports: [FormsModule, RouterLink, IsmSwitch],
   templateUrl: './categories.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './categories.css',
 })
 export class Categories {

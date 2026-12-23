@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { UploadService } from '../../services/upload';
 
@@ -7,6 +7,7 @@ import { UploadService } from '../../services/upload';
   standalone: true,
   imports: [],
   templateUrl: './file-upload.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './file-upload.css',
 })
 export class FileUpload {

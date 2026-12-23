@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
 import 'package:isaacs_simple_media_mobile/routes/categories.dart';
@@ -45,7 +45,7 @@ class _UnlockingRouteState extends State<UnlockingRoute> {
     try {
       final bool didAuthenticate = await auth.authenticate(
         localizedReason: 'Please authenticate to open the app',
-        options: const AuthenticationOptions(biometricOnly: true),
+        biometricOnly: true,
       );
 
       if (didAuthenticate && mounted) {
@@ -55,7 +55,7 @@ class _UnlockingRouteState extends State<UnlockingRoute> {
       } else {
         SystemNavigator.pop();
       }
-    } on PlatformException {
+    } on Exception {
       SystemNavigator.pop();
     }
   }

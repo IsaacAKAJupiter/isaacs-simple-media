@@ -60,9 +60,9 @@ class ApiConfig {
   }
 
   static Future<void> save({
-    required final String url,
-    required final bool allowSelfSignedCerts,
-    required final bool biometricUnlocking,
+    required String url,
+    required bool allowSelfSignedCerts,
+    required bool biometricUnlocking,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_apiUrlKey, url);
