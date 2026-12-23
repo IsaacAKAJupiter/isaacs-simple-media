@@ -16,10 +16,10 @@ jobs:
 
         steps:
             - name: Checkout repository
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
 
             - name: Log in to the Container registry
-              uses: docker/login-action@v3
+              uses: docker/login-action@v4
               with:
                   registry: ${{ env.REGISTRY }}
                   username: ${{ github.actor }}
@@ -27,7 +27,7 @@ jobs:
 
             - name: Extract metadata for API image
               id: meta-api
-              uses: docker/metadata-action@v5
+              uses: docker/metadata-action@v6
               with:
                   images: ${{ env.REGISTRY }}/${{ github.repository }}/api
                   tags: |
@@ -35,7 +35,7 @@ jobs:
                       type=raw,value=latest,enable={{is_default_branch}}
 
             - name: Build and push API image
-              uses: docker/build-push-action@v5
+              uses: docker/build-push-action@v7
               with:
                   context: ./api
                   push: true
@@ -44,7 +44,7 @@ jobs:
 
             - name: Extract metadata for Web image
               id: meta-web
-              uses: docker/metadata-action@v5
+              uses: docker/metadata-action@v6
               with:
                   images: ${{ env.REGISTRY }}/${{ github.repository }}/web
                   tags: |
@@ -52,7 +52,7 @@ jobs:
                       type=raw,value=latest,enable={{is_default_branch}}
 
             - name: Build and push Web image
-              uses: docker/build-push-action@v5
+              uses: docker/build-push-action@v7
               with:
                   context: ./web
                   push: true
