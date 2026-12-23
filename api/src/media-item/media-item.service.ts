@@ -84,7 +84,7 @@ export class MediaItemService implements OnApplicationBootstrap {
     async addToCategory(id: string, categoryID: string) {
         const item = await this.mediaItemRepository.findOne({
             where: { id },
-            relations: ['categories'],
+            relations: { categories: true },
         });
         if (!item) throw new NotFoundException('No item.');
 
@@ -104,7 +104,7 @@ export class MediaItemService implements OnApplicationBootstrap {
     async removeFromCategory(id: string, categoryID: string) {
         const item = await this.mediaItemRepository.findOne({
             where: { id },
-            relations: ['categories'],
+            relations: { categories: true },
         });
         if (!item) throw new NotFoundException('No item.');
 
@@ -202,7 +202,7 @@ export class MediaItemService implements OnApplicationBootstrap {
             if (options.categoryID) {
                 const category = await this.categoryRepository.findOne({
                     where: { id: options.categoryID },
-                    relations: ['mediaItems'],
+                    relations: { mediaItems: true },
                 });
                 if (!category) {
                     if (options.deleteOnFail) await unlink(newPath);

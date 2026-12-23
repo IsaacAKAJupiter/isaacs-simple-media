@@ -37,7 +37,7 @@ export class JobsService {
         this.logger.log('Starting scan for orphaned media items.');
 
         const allItems = await this.mediaItemRepository.find({
-            select: ['id', 'extension'],
+            select: { id: true, extension: true },
         });
         if (allItems.length < 1) {
             this.logger.log('No media items in the database to scan.');
@@ -80,7 +80,7 @@ export class JobsService {
         const storagePath = this.configService.get('UPLOAD_DIRECTORY')!;
 
         const allItems = await this.mediaItemRepository.find({
-            select: ['id', 'extension'],
+            select: { id: true, extension: true },
         });
         const knownPaths = new Set(
             allItems.map((i) => `${i.id}.${i.extension}`),
