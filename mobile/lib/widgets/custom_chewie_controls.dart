@@ -4,7 +4,7 @@ import 'package:chewie/chewie.dart';
 import 'package:chewie/src/helpers/utils.dart';
 import 'package:chewie/src/notifiers/index.dart';
 import 'package:chewie/src/progress_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
@@ -148,7 +148,7 @@ class _CustomChewieControlsState extends State<CustomChewieControls>
   Widget _buildOptionsButton() {
     final options = <OptionItem>[
       OptionItem(
-        onTap: (final context) async {
+        onTap: (context) async {
           _hideTimer?.cancel();
 
           await showDialog<double>(

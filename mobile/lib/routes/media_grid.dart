@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
 import 'package:isaacs_simple_media_mobile/routes/media_viewer.dart';
 import 'package:isaacs_simple_media_mobile/widgets/media_grid_item.dart';
@@ -121,7 +121,7 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
     );
   }
 
-  Future<List<MediaItemDto>> _getCategoryMediaItems(final String id) async {
+  Future<List<MediaItemDto>> _getCategoryMediaItems(String id) async {
     final response = await categoriesApi.findOne(id: id);
     return response.data?.mediaItems?.toList() ?? [];
   }

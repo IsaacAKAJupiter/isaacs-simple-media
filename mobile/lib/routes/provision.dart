@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
 import 'package:isaacs_simple_media_mobile/routes/categories.dart';
 import 'package:openapi/openapi.dart';
@@ -86,7 +86,7 @@ class _ProvisionRouteState extends State<ProvisionRoute> {
             const SizedBox(height: 20),
             CheckboxListTile(
               value: _allowSelfSignedCerts,
-              onChanged: (final v) {
+              onChanged: (v) {
                 _allowSelfSignedCerts = v ?? false;
                 setState(() {});
               },
@@ -99,7 +99,7 @@ class _ProvisionRouteState extends State<ProvisionRoute> {
             const SizedBox(height: 20),
             CheckboxListTile(
               value: _biometricUnlocking,
-              onChanged: (final v) {
+              onChanged: (v) {
                 _biometricUnlocking = v ?? false;
                 setState(() {});
               },

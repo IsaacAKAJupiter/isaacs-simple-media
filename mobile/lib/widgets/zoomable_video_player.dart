@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:chewie/chewie.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/widgets/custom_chewie_controls.dart';
 import 'package:video_player/video_player.dart';
 
