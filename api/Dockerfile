@@ -2,6 +2,9 @@ FROM node:24-alpine AS builder
 
 WORKDIR /usr/src/app
 
+# npm runs node-gyp for better-sqlite3, even though it ships prebuilt binaries.
+RUN apk add --no-cache python3 make g++
+
 COPY package*.json ./
 RUN npm install
 
