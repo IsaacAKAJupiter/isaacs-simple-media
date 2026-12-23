@@ -1,4 +1,4 @@
-import { afterNextRender, Component, inject, signal } from '@angular/core';
+import { afterNextRender, Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ConfigService } from '../../services/config';
@@ -7,6 +7,7 @@ import { ConfigService } from '../../services/config';
   selector: 'app-provision',
   imports: [FormsModule],
   templateUrl: './provision.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './provision.css',
 })
 export class Provision {

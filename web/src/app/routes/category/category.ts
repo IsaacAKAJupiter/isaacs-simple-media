@@ -8,6 +8,7 @@ import {
   OnDestroy,
   signal,
   viewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -32,6 +33,7 @@ import { UploadService } from '../../services/upload';
   selector: 'app-category',
   imports: [RouterLink, FileUpload, MediaViewer, FormsModule],
   templateUrl: './category.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './category.css',
 })
 export class Category implements OnDestroy {

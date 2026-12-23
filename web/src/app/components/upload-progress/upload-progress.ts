@@ -1,5 +1,5 @@
 import { AsyncPipe, NgClass } from '@angular/common';
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { BehaviorSubject, combineLatest, map, Observable } from 'rxjs';
 import { Upload, UploadService } from '../../services/upload';
 
@@ -7,6 +7,7 @@ import { Upload, UploadService } from '../../services/upload';
   selector: 'upload-progress',
   imports: [AsyncPipe, NgClass],
   templateUrl: './upload-progress.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './upload-progress.css',
 })
 export class UploadProgress implements OnInit {

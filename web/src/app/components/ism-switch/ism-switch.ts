@@ -1,10 +1,11 @@
-import { Component, model } from '@angular/core';
+import { Component, model, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 @Component({
   selector: 'ism-switch',
   imports: [FormsModule],
   templateUrl: './ism-switch.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './ism-switch.css',
 })
 export class IsmSwitch {

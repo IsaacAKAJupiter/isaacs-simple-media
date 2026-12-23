@@ -12,6 +12,7 @@ import {
   PLATFORM_ID,
   signal,
   viewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import HLS from 'hls.js';
 import { MediaItemDto } from '../../../../typescript-axios';
@@ -21,6 +22,7 @@ import { ConfigService } from '../../services/config';
   selector: 'app-media-viewer',
   imports: [],
   templateUrl: './media-viewer.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './media-viewer.css',
 })
 export class MediaViewer implements OnInit, OnDestroy {
