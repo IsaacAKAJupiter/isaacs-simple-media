@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { MediaItemApi, MediaItemDto } from '../../../../typescript-axios';
 import { MediaViewer } from '../../components/media-viewer/media-viewer';
 import { ConfigService } from '../../services/config';
+import { MediaURLService } from '../../services/media-url';
 
 @Component({
   selector: 'app-trash',
@@ -12,6 +13,7 @@ import { ConfigService } from '../../services/config';
 export class Trash {
   private readonly router = inject(Router);
   private readonly configService = inject(ConfigService);
+  readonly mediaURLService = inject(MediaURLService);
 
   readonly items = signal<MediaItemDto[] | null>(null);
   readonly loadFailed = signal(false);
@@ -63,13 +65,6 @@ export class Trash {
 
   async emptyTrash() {
     await this.deleteForever((this.items() ?? []).map((i) => i.id));
-  }
-
-  imgSrc(item: MediaItemDto) {
-    const baseURL = this.configService.getBaseURL();
-    return this.isVideo(item) || item.mediaType === 'image/gif'
-      ? `${baseURL}/static/thumbnails/${item.id}.png`
-      : `${baseURL}/static/${item.id}.${item.extension}`;
   }
 
   isVideo(item: MediaItemDto) {

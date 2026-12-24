@@ -1,8 +1,8 @@
 import {
   afterNextRender,
+  afterRenderEffect,
   Component,
   computed,
-  effect,
   ElementRef,
   inject,
   OnDestroy,
@@ -22,12 +22,18 @@ import {
   CategoryTagsApi,
   MediaItemApi,
   MediaItemDto,
+  MediaItemsPageSortEnum,
 } from '../../../../typescript-axios';
 import { FileUpload } from '../../components/file-upload/file-upload';
 import { MediaViewer } from '../../components/media-viewer/media-viewer';
 import { ConfigService } from '../../services/config';
-import { ShuffleService } from '../../services/shuffle';
+import { loadMediaSort, MEDIA_SORTS, saveMediaSort } from '../../services/media-sort';
+import { MediaURLService } from '../../services/media-url';
+import { ShuffleService, UNCATEGORISED } from '../../services/shuffle';
 import { UploadService } from '../../services/upload';
+
+/** How many items before the last one the viewer starts loading more. */
+const VIEWER_MARGIN = 5;
 
 @Component({
   selector: 'app-category',
@@ -42,6 +48,7 @@ export class Category implements OnDestroy {
   private readonly configService = inject(ConfigService);
   private readonly uploadService = inject(UploadService);
   private readonly shuffleService = inject(ShuffleService);
+  readonly mediaURLService = inject(MediaURLService);
 
   private masonryLib?: typeof Masonry;
   private imagesOnlyLib?: typeof ImagesLoaded;
@@ -49,7 +56,15 @@ export class Category implements OnDestroy {
   readonly categoryID = signal<string | null>(null);
   readonly category = signal<CategoryDto | null>(null);
   readonly shouldAddToViews = signal<boolean>(false);
+  /** The items loaded so far. */
   readonly mediaItems = signal<MediaItemDto[] | null>(null);
+  /** The number of items including those that aren't loaded yet. */
+  readonly total = signal<number>(0);
+  readonly loadFailed = signal<boolean>(false);
+  /** Null when everything is loaded. */
+  readonly nextCursor = signal<string | null>(null);
+  readonly sort = signal<MediaItemsPageSortEnum>('most-viewed');
+  readonly sorts = MEDIA_SORTS;
   readonly viewer = signal<{ items: MediaItemDto[]; index: number; countViews: boolean } | null>(
     null,
   );
@@ -65,8 +80,10 @@ export class Category implements OnDestroy {
   readonly selectedTag = signal<number | null>(null);
   readonly trashAllIncludeShared = signal<boolean>(false);
   readonly trashAllWorking = signal<boolean>(false);
+  /** Everything in the category, loaded when asking to trash it. */
+  private readonly trashAllItems = signal<MediaItemDto[]>([]);
   readonly trashAllCounts = computed(() => {
-    const items = this.mediaItems() ?? [];
+    const items = this.trashAllItems();
     const shared = items.filter((i) => (i.categories ?? []).length > 1).length;
     return {
       shared,
@@ -75,13 +92,20 @@ export class Category implements OnDestroy {
   });
   private uploadSuccessSubscription?: Subscription;
   private masonry?: Masonry;
-  private imagesLoadedCB = this._imagesLoadedCB.bind(this);
+  private imagesLoaded?: ImagesLoaded.ImagesLoaded;
+  private readonly layout = () => this.masonry?.layout?.();
+  private readonly loadMoreIfNeeded = this._loadMoreIfNeeded.bind(this);
+
+  private loadingMore?: Promise<void>;
+  /** Goes up when the list starts over, so that older responses are ignored. */
+  private loadID = 0;
 
   private mediaItemApi?: MediaItemApi;
   private categoriesApi?: CategoriesApi;
   private categoryTagsApi?: CategoryTagsApi;
 
   private masonryDiv = viewChild<ElementRef<HTMLDivElement>>('masonryDiv');
+  private gridEnd = viewChild<ElementRef<HTMLDivElement>>('gridEnd');
   private trashAllDialog = viewChild.required<ElementRef<HTMLDialogElement>>('trashAllDialog');
 
   constructor() {
@@ -95,6 +119,7 @@ export class Category implements OnDestroy {
       this.categoryTagsApi = new CategoryTagsApi(undefined, this.configService.getBaseURL());
 
       this.categoryID.set(this.route.snapshot.paramMap.get('id'));
+      this.sort.set(loadMediaSort());
       this.loadMedia();
       this.loadCategories();
       this.loadTags();
@@ -105,23 +130,37 @@ export class Category implements OnDestroy {
       }
 
       this.uploadSuccessSubscription = this.uploadService.uploadSuccess$.subscribe((mediaItem) => {
-        this.mediaItems.update((i) => [...(i ?? []), mediaItem]);
+        const items = this.mediaItems() ?? [];
+        if (items.some((i) => i.id === mediaItem.id)) return;
+
+        this.mediaItems.set(
+          this.sort() === 'newest' ? [mediaItem, ...items] : [...items, mediaItem],
+        );
+        this.total.update((t) => t + 1);
       });
+
+      window.addEventListener('scroll', this.loadMoreIfNeeded, { passive: true });
+      window.addEventListener('resize', this.loadMoreIfNeeded);
 
       this.masonryLib = (await import('masonry-layout')).default;
       this.imagesOnlyLib = (await import('imagesloaded')).default;
-      this.initMasonry();
+      this.updateMasonry();
     });
 
-    effect(() => {
+    afterRenderEffect(() => {
       this.mediaItems();
-      this.initMasonry();
+      this.updateMasonry();
     });
   }
 
   ngOnDestroy(): void {
     this.uploadSuccessSubscription?.unsubscribe();
-    this.destroyMasonry();
+    this.stopWatchingImages();
+    this.masonry?.destroy?.();
+    // This also runs on the server, which has no window.
+    if (typeof window === 'undefined') return;
+    window.removeEventListener('scroll', this.loadMoreIfNeeded);
+    window.removeEventListener('resize', this.loadMoreIfNeeded);
   }
 
   isVideo(item: MediaItemDto) {
@@ -132,32 +171,88 @@ export class Category implements OnDestroy {
     return item.mediaType === 'image/gif';
   }
 
-  mediaImgSrc(item: MediaItemDto) {
-    if (this.isVideo(item) || this.isGIF(item)) {
-      return `${this.configService.getBaseURL()}/static/thumbnails/${item.id}.png`;
-    }
-
-    return `${this.configService.getBaseURL()}/static/${item.id}.${item.extension}`;
+  useOriginal(event: Event, item: MediaItemDto) {
+    // The original takes up another amount of space.
+    event.target?.addEventListener('load', this.layout, { once: true });
+    this.mediaURLService.useOriginal(event, item);
   }
 
+  /** Loads the first page, which replaces the current items. */
   async loadMedia() {
-    if (!this.categoriesApi || !this.mediaItemApi) return;
+    this.loadID++;
+    this.loadingMore = undefined;
+    this.nextCursor.set(null);
+    await this.loadPage(null);
+  }
 
-    const categoryID = this.categoryID();
-    if (categoryID) {
-      const response = await this.categoriesApi.findOne(categoryID);
-      this.mediaItems.set(response.data.mediaItems ?? []);
-    } else {
-      const response = await this.mediaItemApi.uncategorisedMediaItems();
-      this.mediaItems.set(response.data);
+  /** Adds the next page to the items, if there is one. */
+  loadMore(): Promise<void> {
+    if (this.loadingMore) return this.loadingMore;
+    const cursor = this.nextCursor();
+    if (!cursor) return Promise.resolve();
+
+    const loading = this.loadPage(cursor).finally(() => {
+      if (this.loadingMore === loading) this.loadingMore = undefined;
+    });
+    this.loadingMore = loading;
+    return loading;
+  }
+
+  retryLoading() {
+    this.loadFailed.set(false);
+    return this.mediaItems() && this.nextCursor() ? this.loadMore() : this.loadMedia();
+  }
+
+  private async loadPage(cursor: string | null) {
+    if (!this.mediaItemApi) return;
+
+    const loadID = this.loadID;
+    try {
+      const response = await this.mediaItemApi.mediaItemsPage(
+        this.categoryID() ?? UNCATEGORISED,
+        this.sort(),
+        cursor ?? undefined,
+      );
+      if (loadID !== this.loadID) return;
+
+      const { items, total, nextCursor } = response.data;
+      // An item can come back if it was uploaded or viewed since it was loaded.
+      const loaded = cursor ? (this.mediaItems() ?? []) : [];
+      const loadedIDs = new Set(loaded.map((i) => i.id));
+      this.nextCursor.set(nextCursor);
+      this.total.set(total);
+      this.mediaItems.set([...loaded, ...items.filter((i) => !loadedIDs.has(i.id))]);
+      this.loadFailed.set(false);
+    } catch (e) {
+      console.error('Failed loading media.', e);
+      if (loadID === this.loadID) this.loadFailed.set(true);
     }
+  }
+
+  private _loadMoreIfNeeded() {
+    const end = this.gridEnd()?.nativeElement;
+    if (!end || this.loadFailed()) return;
+    if (end.getBoundingClientRect().top < window.innerHeight * 2) this.loadMore();
+  }
+
+  async changeSort(sort: MediaItemsPageSortEnum) {
+    this.sort.set(sort);
+    saveMediaSort(sort);
+    this.checkedMediaItems.set(new Set());
+    await this.loadMedia();
+  }
+
+  private removeItems(ids: Set<string>) {
+    this.mediaItems.update((items) => (items ?? []).filter((i) => !ids.has(i.id)));
+    this.total.update((t) => t - ids.size);
+    this.checkedMediaItems.set(new Set());
   }
 
   async loadCategoryDetails() {
     const categoryID = this.categoryID();
     if (!categoryID || !this.categoriesApi) return;
 
-    const response = await this.categoriesApi.findOne(categoryID);
+    const response = await this.categoriesApi.findOne(categoryID, false);
     this.category.set(response.data);
   }
 
@@ -165,7 +260,7 @@ export class Category implements OnDestroy {
     if (!this.categoriesApi) return;
 
     const categoryID = this.categoryID();
-    const response = await this.categoriesApi.findAll();
+    const response = await this.categoriesApi.findAll(false);
     this.otherCategories.set(
       categoryID ? response.data.filter((c) => c.id !== categoryID) : response.data,
     );
@@ -196,14 +291,22 @@ export class Category implements OnDestroy {
       alert(`Failed moving ${failedAmount} items to the trash.`);
     }
 
-    this.mediaItems.update((i) => (i ?? []).filter((mi) => !trashedIDs.has(mi.id)));
-    this.checkedMediaItems.set(new Set());
+    this.removeItems(trashedIDs);
   }
 
   async openTrashAll() {
+    const categoryID = this.categoryID();
+    if (!this.categoriesApi || !categoryID) return;
+
     this.trashAllIncludeShared.set(false);
-    // Items may have been uploaded or moved since the page loaded.
-    await this.loadMedia();
+    try {
+      // The page may not have loaded everything that will be trashed.
+      const response = await this.categoriesApi.findOne(categoryID);
+      this.trashAllItems.set(response.data.mediaItems ?? []);
+    } catch {
+      alert('Failed loading the media.');
+      return;
+    }
     this.trashAllDialog().nativeElement.showModal();
   }
 
@@ -291,14 +394,34 @@ export class Category implements OnDestroy {
       alert(`Failed changing category for ${failedAmount} items.`);
     }
 
-    this.mediaItems.update((i) => (i ?? []).filter((mi) => !successIDs.has(mi.id)));
-    this.checkedMediaItems.set(new Set());
+    this.removeItems(successIDs);
   }
 
   selectMedia(item: MediaItemDto) {
     const items = this.mediaItems() ?? [];
     this.viewer.set({ items, index: items.indexOf(item), countViews: true });
+    this.viewed(item);
+  }
+
+  /** Runs for each item shown in the viewer, unless it is shuffling. */
+  viewed(item: MediaItemDto) {
     this.addView(item);
+
+    const items = this.viewer()?.items ?? [];
+    if (items.indexOf(item) >= items.length - VIEWER_MARGIN) this.extendViewer();
+  }
+
+  private async extendViewer() {
+    await this.loadMore();
+
+    const viewer = this.viewer();
+    if (!viewer?.countViews) return;
+
+    const shownIDs = new Set(viewer.items.map((i) => i.id));
+    const newItems = (this.mediaItems() ?? []).filter((i) => !shownIDs.has(i.id));
+    if (newItems.length > 0) {
+      this.viewer.set({ ...viewer, items: [...viewer.items, ...newItems] });
+    }
   }
 
   async shuffle() {
@@ -371,33 +494,34 @@ export class Category implements OnDestroy {
     this.selectedTag.set(null);
   }
 
-  private async initMasonry() {
-    const masonryDiv = this.masonryDiv();
-    if (!masonryDiv?.nativeElement || !this.masonryLib) return;
+  /** Lays out the items that are in the page now. */
+  private updateMasonry() {
+    const masonryDiv = this.masonryDiv()?.nativeElement;
+    if (!masonryDiv || !this.masonryLib || !this.imagesOnlyLib) return;
 
-    this.destroyMasonry();
+    if (this.masonry) {
+      this.masonry.reloadItems?.();
+      this.masonry.layout?.();
+    } else {
+      this.masonry = new this.masonryLib(masonryDiv, {
+        itemSelector: '[data-masonry-item]',
+        columnWidth: '[data-masonry-sizer]',
+        percentPosition: true,
+        transitionDuration: 0,
+      });
+    }
 
-    this.masonry = new this.masonryLib(masonryDiv.nativeElement, {
-      itemSelector: '[data-masonry-item]',
-      columnWidth: '[data-masonry-sizer]',
-      percentPosition: true,
-      transitionDuration: 0,
-    });
-
-    this.imagesOnlyLib?.(masonryDiv.nativeElement).on('progress', this.imagesLoadedCB);
+    this.stopWatchingImages();
+    this.imagesLoaded = this.imagesOnlyLib(masonryDiv);
+    this.imagesLoaded.on('progress', this.layout);
+    // Images have no height until they load, so before that the end of the page
+    // always seems near.
+    this.imagesLoaded.on('always', this.loadMoreIfNeeded);
   }
 
-  private destroyMasonry() {
-    this.masonry?.destroy?.();
-
-    const masonryDiv = this.masonryDiv();
-    if (!masonryDiv?.nativeElement) return;
-
-    this.imagesOnlyLib?.(masonryDiv.nativeElement).off('progress', this.imagesLoadedCB);
-  }
-
-  private _imagesLoadedCB() {
-    this.masonry?.layout?.();
+  private stopWatchingImages() {
+    this.imagesLoaded?.off('progress', this.layout);
+    this.imagesLoaded?.off('always', this.loadMoreIfNeeded);
   }
 
   private loadAddToViews() {

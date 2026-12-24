@@ -62,7 +62,18 @@
       {{ category ? 'Category: ' + (category.name || 'Loading...') : 'Uncategorised Media' }}
     </h2>
     @if (this.mediaItems()?.length) {
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2 items-center">
+        <label for="sort">Sort by</label>
+        <select
+          id="sort"
+          class="text-black bg-white rounded outline-none"
+          [ngModel]="sort()"
+          (ngModelChange)="changeSort($event)"
+        >
+          @for (option of sorts; track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
         <button
           (click)="shuffle()"
           class="cursor-pointer bg-primary hover:bg-primary-200 text-white font-bold py-2 px-4 rounded"
@@ -142,9 +153,7 @@
   @if (checkedMediaItems.size > 0) {
     <div class="mt-2 rounded-lg border p-2">
       <div class="flex justify-between items-center">
-        <p class="text-xl">
-          Items Selected: {{ checkedMediaItems.size }} / {{ (mediaItems ?? []).length }}
-        </p>
+        <p class="text-xl">Items Selected: {{ checkedMediaItems.size }} / {{ total() }}</p>
         <div class="flex space-x-2 items-center">
           @if (category && checkedMediaItems.size === 1) {
             <button
@@ -247,16 +256,30 @@
           </div>
 
           <img
-            [src]="mediaImgSrc(item)"
+            [src]="mediaURLService.thumbnail(item)"
             [alt]="item.fileName"
-            class="cursor-pointer"
+            class="cursor-pointer w-full"
             loading="lazy"
             (click)="selectMedia(item)"
+            (error)="useOriginal($event, item)"
           />
         </div>
       }
     </div>
-  } @else {
+    <div #gridEnd></div>
+  }
+
+  @if (loadFailed()) {
+    <div class="mt-4 flex justify-center items-center gap-2">
+      <p>Failed loading media.</p>
+      <button
+        (click)="retryLoading()"
+        class="cursor-pointer bg-primary hover:bg-primary-200 text-white font-bold py-2 px-4 rounded"
+      >
+        Try Again
+      </button>
+    </div>
+  } @else if (!mediaItems || nextCursor()) {
     <div class="mt-4 flex justify-center items-center">
       <svg
         aria-hidden="true"
@@ -283,7 +306,7 @@
   <app-media-viewer
     [items]="viewer.items"
     [startIndex]="viewer.index"
-    (moved)="viewer.countViews && addView($event)"
+    (moved)="viewer.countViews && viewed($event)"
     (close)="this.viewer.set(null)"
   ></app-media-viewer>
 }

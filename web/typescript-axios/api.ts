@@ -222,7 +222,7 @@ export interface MediaItemDto {
      */
     'mediaType': string;
     /**
-     * Path to a generated thumbnail for video files.
+     * Path under /static of the thumbnail of an image, once it exists.
      * @type {object}
      * @memberof MediaItemDto
      */
@@ -251,6 +251,31 @@ export interface MediaItemDto {
      * @memberof MediaItemDto
      */
     'categories': Array<CategoryDto>;
+}
+/**
+ * 
+ * @export
+ * @interface MediaPageDto
+ */
+export interface MediaPageDto {
+    /**
+     * The media items on this page.
+     * @type {Array<MediaItemDto>}
+     * @memberof MediaPageDto
+     */
+    'items': Array<MediaItemDto>;
+    /**
+     * The number of media items on all pages together.
+     * @type {number}
+     * @memberof MediaPageDto
+     */
+    'total': number;
+    /**
+     * Pass this to get the next page. Null on the last page.
+     * @type {string}
+     * @memberof MediaPageDto
+     */
+    'nextCursor': string | null;
 }
 /**
  * 
@@ -490,10 +515,11 @@ export const CategoriesApiAxiosParamCreator = function (configuration?: Configur
         /**
          * 
          * @summary Retrieve all categories
+         * @param {boolean} [includeMedia] Whether to return the media items. Defaults to true.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        findAll: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        findAll: async (includeMedia?: boolean, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/category`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -505,6 +531,10 @@ export const CategoriesApiAxiosParamCreator = function (configuration?: Configur
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            if (includeMedia !== undefined) {
+                localVarQueryParameter['includeMedia'] = includeMedia;
+            }
 
 
     
@@ -521,10 +551,11 @@ export const CategoriesApiAxiosParamCreator = function (configuration?: Configur
          * 
          * @summary Retrieve a category by ID
          * @param {string} id The ID of the category to retrieve
+         * @param {boolean} [includeMedia] Whether to return the media items. Defaults to true.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        findOne: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        findOne: async (id: string, includeMedia?: boolean, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('findOne', 'id', id)
             const localVarPath = `/category/{id}`
@@ -539,6 +570,10 @@ export const CategoriesApiAxiosParamCreator = function (configuration?: Configur
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            if (includeMedia !== undefined) {
+                localVarQueryParameter['includeMedia'] = includeMedia;
+            }
 
 
     
@@ -757,11 +792,12 @@ export const CategoriesApiFp = function(configuration?: Configuration) {
         /**
          * 
          * @summary Retrieve all categories
+         * @param {boolean} [includeMedia] Whether to return the media items. Defaults to true.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async findAll(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<CategoryDto>>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.findAll(options);
+        async findAll(includeMedia?: boolean, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<CategoryDto>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.findAll(includeMedia, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['CategoriesApi.findAll']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -770,11 +806,12 @@ export const CategoriesApiFp = function(configuration?: Configuration) {
          * 
          * @summary Retrieve a category by ID
          * @param {string} id The ID of the category to retrieve
+         * @param {boolean} [includeMedia] Whether to return the media items. Defaults to true.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async findOne(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CategoryDto>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.findOne(id, options);
+        async findOne(id: string, includeMedia?: boolean, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CategoryDto>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.findOne(id, includeMedia, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['CategoriesApi.findOne']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -871,21 +908,23 @@ export const CategoriesApiFactory = function (configuration?: Configuration, bas
         /**
          * 
          * @summary Retrieve all categories
+         * @param {boolean} [includeMedia] Whether to return the media items. Defaults to true.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        findAll(options?: RawAxiosRequestConfig): AxiosPromise<Array<CategoryDto>> {
-            return localVarFp.findAll(options).then((request) => request(axios, basePath));
+        findAll(includeMedia?: boolean, options?: RawAxiosRequestConfig): AxiosPromise<Array<CategoryDto>> {
+            return localVarFp.findAll(includeMedia, options).then((request) => request(axios, basePath));
         },
         /**
          * 
          * @summary Retrieve a category by ID
          * @param {string} id The ID of the category to retrieve
+         * @param {boolean} [includeMedia] Whether to return the media items. Defaults to true.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        findOne(id: string, options?: RawAxiosRequestConfig): AxiosPromise<CategoryDto> {
-            return localVarFp.findOne(id, options).then((request) => request(axios, basePath));
+        findOne(id: string, includeMedia?: boolean, options?: RawAxiosRequestConfig): AxiosPromise<CategoryDto> {
+            return localVarFp.findOne(id, includeMedia, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -971,24 +1010,26 @@ export class CategoriesApi extends BaseAPI {
     /**
      * 
      * @summary Retrieve all categories
+     * @param {boolean} [includeMedia] Whether to return the media items. Defaults to true.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof CategoriesApi
      */
-    public findAll(options?: RawAxiosRequestConfig) {
-        return CategoriesApiFp(this.configuration).findAll(options).then((request) => request(this.axios, this.basePath));
+    public findAll(includeMedia?: boolean, options?: RawAxiosRequestConfig) {
+        return CategoriesApiFp(this.configuration).findAll(includeMedia, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      * 
      * @summary Retrieve a category by ID
      * @param {string} id The ID of the category to retrieve
+     * @param {boolean} [includeMedia] Whether to return the media items. Defaults to true.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof CategoriesApi
      */
-    public findOne(id: string, options?: RawAxiosRequestConfig) {
-        return CategoriesApiFp(this.configuration).findOne(id, options).then((request) => request(this.axios, this.basePath));
+    public findOne(id: string, includeMedia?: boolean, options?: RawAxiosRequestConfig) {
+        return CategoriesApiFp(this.configuration).findOne(id, includeMedia, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -1841,6 +1882,58 @@ export const MediaItemApiAxiosParamCreator = function (configuration?: Configura
         },
         /**
          * 
+         * @summary Get a page of the media items in a category.
+         * @param {string} category A category ID, or uncategorised.
+         * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed.
+         * @param {string} [cursor] The nextCursor of the page before, with the same sort.
+         * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mediaItemsPage: async (category: string, sort?: MediaItemsPageSortEnum, cursor?: string, limit?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'category' is not null or undefined
+            assertParamExists('mediaItemsPage', 'category', category)
+            const localVarPath = `/media-item/page`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (category !== undefined) {
+                localVarQueryParameter['category'] = category;
+            }
+
+            if (sort !== undefined) {
+                localVarQueryParameter['sort'] = sort;
+            }
+
+            if (cursor !== undefined) {
+                localVarQueryParameter['cursor'] = cursor;
+            }
+
+            if (limit !== undefined) {
+                localVarQueryParameter['limit'] = limit;
+            }
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
          * @summary Get all media items that are not in any categories.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -2062,6 +2155,22 @@ export const MediaItemApiFp = function(configuration?: Configuration) {
         },
         /**
          * 
+         * @summary Get a page of the media items in a category.
+         * @param {string} category A category ID, or uncategorised.
+         * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed.
+         * @param {string} [cursor] The nextCursor of the page before, with the same sort.
+         * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mediaItemsPage(category: string, sort?: MediaItemsPageSortEnum, cursor?: string, limit?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<MediaPageDto>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mediaItemsPage(category, sort, cursor, limit, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MediaItemApi.mediaItemsPage']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
          * @summary Get all media items that are not in any categories.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -2200,6 +2309,19 @@ export const MediaItemApiFactory = function (configuration?: Configuration, base
          */
         unRecycleMediaItem(id: string, options?: RawAxiosRequestConfig): AxiosPromise<MediaItemDto> {
             return localVarFp.unRecycleMediaItem(id, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Get a page of the media items in a category.
+         * @param {string} category A category ID, or uncategorised.
+         * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed.
+         * @param {string} [cursor] The nextCursor of the page before, with the same sort.
+         * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mediaItemsPage(category: string, sort?: MediaItemsPageSortEnum, cursor?: string, limit?: number, options?: RawAxiosRequestConfig): AxiosPromise<MediaPageDto> {
+            return localVarFp.mediaItemsPage(category, sort, cursor, limit, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -2354,6 +2476,21 @@ export class MediaItemApi extends BaseAPI {
      */
     public unRecycleMediaItem(id: string, options?: RawAxiosRequestConfig) {
         return MediaItemApiFp(this.configuration).unRecycleMediaItem(id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Get a page of the media items in a category.
+     * @param {string} category A category ID, or uncategorised.
+     * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed.
+     * @param {string} [cursor] The nextCursor of the page before, with the same sort.
+     * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof MediaItemApi
+     */
+    public mediaItemsPage(category: string, sort?: MediaItemsPageSortEnum, cursor?: string, limit?: number, options?: RawAxiosRequestConfig) {
+        return MediaItemApiFp(this.configuration).mediaItemsPage(category, sort, cursor, limit, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -2626,6 +2763,17 @@ export class StaticAssetsApi extends BaseAPI {
         return StaticAssetsApiFp(this.configuration).getStaticThumbnail(id, options).then((request) => request(this.axios, this.basePath));
     }
 }
+/**
+ * @export
+ */
+export const MediaItemsPageSortEnum = {
+    Newest: 'newest',
+    Oldest: 'oldest',
+    MostViewed: 'most-viewed',
+    LeastViewed: 'least-viewed',
+    Name: 'name'
+} as const;
+export type MediaItemsPageSortEnum = typeof MediaItemsPageSortEnum[keyof typeof MediaItemsPageSortEnum];
 /**
  * @export
  */

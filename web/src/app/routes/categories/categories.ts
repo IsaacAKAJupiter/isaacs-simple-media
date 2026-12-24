@@ -22,6 +22,7 @@ import { IsmSwitch } from '../../components/ism-switch/ism-switch';
 import { MediaViewer } from '../../components/media-viewer/media-viewer';
 import { ShuffleSettings } from '../../components/shuffle-settings/shuffle-settings';
 import { ConfigService } from '../../services/config';
+import { MediaURLService } from '../../services/media-url';
 import { ShuffleService } from '../../services/shuffle';
 
 @Component({
@@ -35,6 +36,7 @@ export class Categories {
   private readonly router = inject(Router);
   private readonly configService = inject(ConfigService);
   private readonly shuffleService = inject(ShuffleService);
+  readonly mediaURLService = inject(MediaURLService);
 
   readonly categories = signal<CategoryDto[] | null>(null);
   readonly newCategoryName = signal<string>('');
@@ -237,16 +239,6 @@ export class Categories {
     } else {
       this.selectedCategoryTags.update((s) => s.filter((i) => i !== id));
     }
-  }
-
-  getThumbnailUrl(category: CategoryDto): string | null {
-    if (!category.thumbnail) return null;
-
-    const mediaType = category.thumbnail.mediaType;
-    const isVideoOrGIF = mediaType.startsWith('video/') || mediaType === 'image/gif';
-    return isVideoOrGIF
-      ? `${this.configService.getBaseURL()}/static/thumbnails/${category.thumbnail.id}.png`
-      : `${this.configService.getBaseURL()}/static/${category.thumbnail.id}.${category.thumbnail.extension}`;
   }
 
   getOptimalTextColor(colour: string): string {

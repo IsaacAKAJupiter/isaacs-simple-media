@@ -53,7 +53,8 @@
             (click)="viewer.set({ items, index: $index })"
           >
             <img
-              [src]="imgSrc(item)"
+              [src]="mediaURLService.thumbnail(item)"
+              (error)="mediaURLService.useOriginal($event, item)"
               [alt]="item.fileName"
               class="w-full h-full object-cover"
               [class.opacity-50]="checkedIDs.has(item.id)"

@@ -401,11 +401,12 @@
             <div class="relative group">
               <a [routerLink]="['/category', category.id]">
                 <div class="aspect-video bg-gray-700 flex items-center justify-center">
-                  @if (getThumbnailUrl(category); as thumbnailUrl) {
+                  @if (category.thumbnail; as thumbnail) {
                     <img
-                      [src]="thumbnailUrl"
+                      [src]="mediaURLService.thumbnail(thumbnail)"
                       [alt]="category.name"
                       class="w-full h-full object-cover"
+                      (error)="mediaURLService.useOriginal($event, thumbnail)"
                     />
                   } @else {
                     <svg
