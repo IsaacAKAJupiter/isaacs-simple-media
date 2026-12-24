@@ -374,7 +374,10 @@ export class MediaItemService implements OnApplicationBootstrap {
                 id: uuid,
                 fileName: options.file.originalname,
                 contentHash,
-                mediaType: options.file.mimetype,
+                // Apps can send a type that says nothing, such as octet-stream.
+                mediaType: /^(image|video)\//.test(options.file.mimetype)
+                    ? options.file.mimetype
+                    : fileType.mime,
                 extension,
                 size,
             });

@@ -5,8 +5,10 @@ import 'package:isaacs_simple_media_mobile/api_config.dart';
 import 'package:isaacs_simple_media_mobile/media_sort.dart';
 import 'package:isaacs_simple_media_mobile/routes/media_viewer.dart';
 import 'package:isaacs_simple_media_mobile/routes/quick_sort.dart';
+import 'package:isaacs_simple_media_mobile/routes/upload.dart';
 import 'package:isaacs_simple_media_mobile/show_shuffle.dart';
 import 'package:isaacs_simple_media_mobile/shuffle_settings.dart';
+import 'package:isaacs_simple_media_mobile/upload_files.dart';
 import 'package:isaacs_simple_media_mobile/widgets/category_picker_sheet.dart';
 import 'package:isaacs_simple_media_mobile/widgets/media_grid_item.dart';
 import 'package:openapi/openapi.dart';
@@ -190,6 +192,12 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
                     TextButton(
                       onPressed: _quickSort,
                       child: const Text('Quick sort'),
+                    ),
+                  if (!widget.favourites)
+                    IconButton(
+                      tooltip: 'Upload',
+                      icon: const Icon(Icons.upload),
+                      onPressed: _upload,
                     ),
                   IconButton(
                     tooltip: 'Shuffle',
@@ -429,6 +437,22 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
       onRestored: _onRestored,
       onFavouriteChanged: _onFavouriteChanged,
     );
+  }
+
+  Future<void> _upload() async {
+    final files = await pickUploadFiles();
+    if (files.isEmpty || !mounted) return;
+    final uploaded = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (context) => UploadRoute(
+          files: Future.value(files),
+          categoryID: widget.categoryID,
+          categoryName: widget.categoryID == null ? null : widget.title,
+          startNow: true,
+        ),
+      ),
+    );
+    if (uploaded == true && mounted) await _load();
   }
 
   Future<void> _quickSort() async {

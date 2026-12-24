@@ -47,6 +47,10 @@
 		<true />
 		<key>UIStatusBarHidden</key>
 		<false />
+		<key>NSPhotoLibraryAddUsageDescription</key>
+		<string>Saves photos and videos from your server to your library.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Lets you pick photos and videos to upload to your server.</string>
 		<key>NSFaceIDUsageDescription</key>
 		<string>Please authenticate to access your media.</string>
 	</dict>
