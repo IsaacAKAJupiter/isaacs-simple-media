@@ -1,0 +1,156 @@
+@let groups = this.groups();
+<div class="p-4">
+  <button
+    [routerLink]="'/categories'"
+    class="cursor-pointer bg-primary hover:bg-primary-200 text-white font-bold py-2 px-4 rounded mb-4"
+  >
+    Back to Categories
+  </button>
+
+  <h2 class="text-2xl font-bold">Duplicates{{ groups ? ' (' + total() + ')' : '' }}</h2>
+  <p class="mb-4 text-sm text-gray-300">
+    Images that look the same. Nothing is moved to the trash until you choose to.
+  </p>
+
+  @if (pending() > 0) {
+    <p class="mb-4">
+      Still checking {{ pending() }} {{ pending() === 1 ? 'image' : 'images' }}.
+      <button
+        class="cursor-pointer text-primary font-bold disabled:opacity-50"
+        [disabled]="working()"
+        (click)="refresh()"
+      >
+        REFRESH
+      </button>
+    </p>
+  }
+
+  @if (loadFailed()) {
+    <p>Failed loading duplicates.</p>
+  } @else if (!groups) {
+    <p>Loading...</p>
+  } @else {
+    <ul class="flex flex-col gap-4">
+      @for (group of groups; track group.images[0].item.id) {
+        @let trashCount = this.trashCount(group);
+        @let missing = missingCategoryNames(group);
+        <li class="bg-gray-800 rounded-lg p-4">
+          <ul class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-4">
+            @for (image of group.images; track image.item.id) {
+              @let kept = group.keptIDs.has(image.item.id);
+              <li class="flex flex-col gap-1 min-w-0 text-sm">
+                <button
+                  class="cursor-pointer h-40 md:h-64 bg-black rounded overflow-hidden"
+                  (click)="view(group, $index)"
+                >
+                  <img
+                    [src]="imgSrc(image.item)"
+                    [alt]="image.item.fileName"
+                    class="w-full h-full object-contain"
+                    [class.opacity-40]="!kept"
+                    loading="lazy"
+                  />
+                </button>
+                <label class="flex gap-2 items-center text-base font-bold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    class="rounded w-5 h-5"
+                    [attr.aria-label]="'Keep ' + image.item.fileName"
+                    [checked]="kept"
+                    [disabled]="working()"
+                    (change)="toggleKept(group, image.item.id)"
+                  />
+                  Keep
+                </label>
+                <p class="truncate" [title]="image.item.fileName">{{ image.item.fileName }}</p>
+                <p>{{ image.width }} × {{ image.height }}, {{ formatSize(image.item.size) }}</p>
+                <p>{{ image.item.createdAt | date: 'mediumDate' }}</p>
+                <p class="text-gray-300 break-words">{{ categoryNames(image.item) }}</p>
+              </li>
+            }
+          </ul>
+
+          @if (missing && group.keptIDs.size > 0) {
+            <label class="flex gap-2 items-center mb-4 cursor-pointer">
+              <input
+                type="checkbox"
+                class="rounded w-5 h-5"
+                [checked]="group.addCategories"
+                [disabled]="working()"
+                (change)="toggleAddCategories(group)"
+              />
+              <span
+                >Add {{ group.keptIDs.size === 1 ? 'the kept image' : 'the kept images' }} to
+                {{ missing }}</span
+              >
+            </label>
+          }
+
+          <div class="flex flex-wrap gap-2 items-center">
+            <button
+              class="cursor-pointer bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded disabled:opacity-50 disabled:cursor-not-allowed"
+              [disabled]="working() || trashCount === 0 || group.keptIDs.size === 0"
+              (click)="trashOthers(group)"
+            >
+              Move {{ trashCount }} to Trash
+            </button>
+            <button
+              class="cursor-pointer bg-primary hover:bg-primary-200 text-white font-bold py-2 px-4 rounded disabled:opacity-50 disabled:cursor-not-allowed"
+              [disabled]="working()"
+              (click)="dismiss(group)"
+            >
+              Not Duplicates
+            </button>
+            @if (group.keptIDs.size === 0) {
+              <p>Choose at least one to keep.</p>
+            }
+          </div>
+        </li>
+      } @empty {
+        <li>No duplicates found.</li>
+      }
+    </ul>
+
+    @if (groups.length < total()) {
+      <button
+        class="cursor-pointer bg-primary hover:bg-primary-200 text-white font-bold py-2 px-4 rounded mt-4 disabled:opacity-50 disabled:cursor-not-allowed"
+        [disabled]="working()"
+        (click)="showMore()"
+      >
+        Show More
+      </button>
+    }
+  }
+</div>
+
+@if (undo(); as undo) {
+  <div
+    role="status"
+    class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex gap-4 items-center bg-secondary text-white rounded-lg shadow-lg px-4 py-3"
+  >
+    <p>{{ undo.message }}</p>
+    <button
+      class="cursor-pointer font-bold underline disabled:opacity-50"
+      [disabled]="working()"
+      (click)="undoLast()"
+    >
+      Undo
+    </button>
+    <button
+      class="cursor-pointer text-xl leading-none"
+      aria-label="Close"
+      (click)="this.undo.set(null)"
+    >
+      &times;
+    </button>
+  </div>
+}
+
+@if (viewer(); as viewer) {
+  <app-media-viewer
+    [items]="viewer.items"
+    [startIndex]="viewer.index"
+    [showCategories]="true"
+    (close)="this.viewer.set(null)"
+  ></app-media-viewer>
+}

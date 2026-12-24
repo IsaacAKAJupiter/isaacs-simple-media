@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { Categories } from './routes/categories/categories';
 import { Category } from './routes/category/category';
+import { Duplicates } from './routes/duplicates/duplicates';
 import { Provision } from './routes/provision/provision';
 import { Trash } from './routes/trash/trash';
 
@@ -10,5 +11,6 @@ export const routes: Routes = [
   { path: 'category/:id', component: Category },
   { path: 'uncategorised', component: Category },
   { path: 'trash', component: Trash },
+  { path: 'duplicates', component: Duplicates },
   { path: '**', redirectTo: '' },
 ];
