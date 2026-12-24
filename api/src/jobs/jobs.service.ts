@@ -2,9 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { access, readdir, rm, unlink } from 'node:fs/promises';
+import { access, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MediaItem } from 'src/media-item/entities/media-item.entity';
+import { imageThumbnailPath } from 'src/media-item/image-thumbnail';
 import { In, LessThan, Repository } from 'typeorm';
 
 /**
@@ -93,10 +94,13 @@ export class JobsService {
 
         const existingFiles = new Set(uploadedFiles);
         const orphanedIDs: string[] = [];
+        const orphanedPaths: string[] = [];
         for (const item of allItems) {
-            if (!existingFiles.has(`${item.id}.${item.extension}`)) {
+            const path = `${item.id}.${item.extension}`;
+            if (!existingFiles.has(path)) {
                 this.logger.warn(`Orphan detected: ${item.id}`);
                 orphanedIDs.push(item.id);
+                orphanedPaths.push(path);
             }
         }
 
@@ -116,6 +120,9 @@ export class JobsService {
             `Found ${orphanedIDs.length} orphaned records. Deleting...`,
         );
         await this.mediaItemRepository.delete({ id: In(orphanedIDs) });
+        for (const path of orphanedPaths) {
+            await this.removeFileAndRemnants(path);
+        }
         this.logger.log(`Orphaned records deleted successfully.`);
         return { count: orphanedIDs.length };
     }
@@ -133,14 +140,14 @@ export class JobsService {
         if (!uploadedFiles) return { count: 0 };
 
         const allItems = await this.mediaItemRepository.find({
-            select: { id: true, extension: true },
+            select: { id: true },
         });
-        const knownPaths = new Set(
-            allItems.map((i) => `${i.id}.${i.extension}`),
-        );
 
+        // Goes by ID, as an item that is being transcoded has a second file with
+        // another extension. Removing that would take its thumbnail with it.
+        const knownIDs = new Set(allItems.map((i) => i.id));
         const orphanedFiles = uploadedFiles.filter(
-            (name) => !knownPaths.has(name),
+            (name) => !knownIDs.has(name.split('.')[0]),
         );
 
         if (orphanedFiles.length < 1) {
@@ -165,42 +172,31 @@ export class JobsService {
         return { count: orphanedFiles.length };
     }
 
+    /** Deletes an uploaded file and everything that was made from it. */
     async removeFileAndRemnants(filePath: string) {
-        try {
-            await unlink(
-                join(this.configService.get('UPLOAD_DIRECTORY')!, filePath),
+        const paths = [filePath];
+        const id = filePath.split('.')[0];
+        // Without an ID, as for .DS_Store, the last path would be all of hls.
+        if (id) {
+            paths.push(
+                `thumbnails/${id}.png`,
+                imageThumbnailPath(id),
+                `hls/${id}`,
             );
-            this.logger.log(`Deleted orphan: ${filePath}`);
+        }
 
-            const id = filePath.split('.')[0];
-
-            this.logger.log(`Checking for thumbnail for: ${filePath}`);
-            const thumbnailPath = join(
+        for (const path of paths) {
+            const fullPath = join(
                 this.configService.get('UPLOAD_DIRECTORY')!,
-                'thumbnails',
-                `${id}.png`,
+                path,
             );
-            const thumbnailExists = await this.accessFileOrDir(thumbnailPath);
-            if (thumbnailExists) {
-                await unlink(thumbnailPath);
-                this.logger.log(`Deleted orphan thumbnail: ${thumbnailPath}`);
+            try {
+                if (!(await this.accessFileOrDir(fullPath))) continue;
+                await rm(fullPath, { recursive: true, force: true });
+                this.logger.log(`Deleted orphan: ${path}`);
+            } catch (e) {
+                this.logger.log(`Failed to delete orphan ${path}:`, e);
             }
-
-            this.logger.log(`Checking for HLS directory for: ${filePath}`);
-            const hlsDirectory = join(
-                this.configService.get('UPLOAD_DIRECTORY')!,
-                'hls',
-                id,
-            );
-            const hlsExists = await this.accessFileOrDir(hlsDirectory);
-            if (hlsExists) {
-                await rm(hlsDirectory, { recursive: true, force: true });
-                this.logger.log(
-                    `Deleted orphan HLS directory: ${hlsDirectory}`,
-                );
-            }
-        } catch (e) {
-            this.logger.log(`Failed to delete orphan ${filePath}:`, e);
         }
     }
 

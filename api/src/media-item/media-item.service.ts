@@ -1,6 +1,7 @@
 import {
     BadRequestException,
     Injectable,
+    Logger,
     NotFoundException,
     OnApplicationBootstrap,
 } from '@nestjs/common';
@@ -11,18 +12,29 @@ import { fileTypeFromFile } from 'file-type';
 import { createReadStream, move } from 'fs-extra';
 import mime from 'mime';
 import { createHash, randomUUID } from 'node:crypto';
-import { stat, unlink } from 'node:fs/promises';
-import { basename, extname } from 'node:path';
+import { readdir, stat, unlink } from 'node:fs/promises';
+import { basename, extname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Category } from 'src/category/entities/category.entity';
 import { hideRecycled } from 'src/category/hide-recycled';
 import { JobsService } from 'src/jobs/jobs.service';
 import { In, IsNull, Not, Repository } from 'typeorm';
 import { MediaItem } from './entities/media-item.entity';
+import { needsImageThumbnail } from './image-thumbnail';
 import {
     InjectThumbnailQueue,
     InjectTranscodeQueue,
 } from './inject-queue.decorator';
+import {
+    decodeCursor,
+    DEFAULT_PAGE_SIZE,
+    encodeCursor,
+    MAX_PAGE_SIZE,
+    MediaPageOptions,
+    MediaSort,
+    PagePosition,
+    SORTS,
+} from './media-page';
 import {
     favouredShuffle,
     ShuffleMedia,
@@ -33,6 +45,8 @@ import {
 
 @Injectable()
 export class MediaItemService implements OnApplicationBootstrap {
+    private readonly logger = new Logger(MediaItemService.name);
+
     constructor(
         @InjectRepository(MediaItem)
         private readonly mediaItemRepository: Repository<MediaItem>,
@@ -63,6 +77,70 @@ export class MediaItemService implements OnApplicationBootstrap {
             .andWhere('mediaItem.recycledAt IS NULL')
             .orderBy('mediaItem.views', 'DESC')
             .getMany();
+    }
+
+    /** Returns some of the media in a category, or of the uncategorised media. */
+    async page(options: MediaPageOptions) {
+        const { value, direction } =
+            SORTS[options.sort ?? MediaSort.MostViewed];
+        const limit = Math.min(
+            Math.max(options.limit ?? DEFAULT_PAGE_SIZE, 1),
+            MAX_PAGE_SIZE,
+        );
+
+        const query = this.mediaItemRepository
+            .createQueryBuilder('item')
+            .where('item.recycled_at IS NULL');
+        if (options.category === UNCATEGORISED) {
+            query.andWhere(
+                'item.id NOT IN (SELECT media_item_id FROM category_media_items)',
+            );
+        } else {
+            const category = options.category ?? '';
+            if (!(await this.categoryRepository.existsBy({ id: category }))) {
+                throw new NotFoundException('No category.');
+            }
+            query.andWhere(
+                'item.id IN (SELECT media_item_id FROM category_media_items WHERE category_id = :category)',
+                { category },
+            );
+        }
+        const total = await query.getCount();
+
+        if (options.cursor) {
+            query.andWhere(
+                `(${value}, item.created_at, item.id) ${direction === 'ASC' ? '>' : '<'} (:value, :createdAt, :id)`,
+                decodeCursor(options.cursor),
+            );
+        }
+        const rows = await query
+            .select('item.id', 'id')
+            .addSelect(value, 'value')
+            .addSelect('item.created_at', 'createdAt')
+            .orderBy('value', direction)
+            .addOrderBy('createdAt', direction)
+            .addOrderBy('id', direction)
+            // One more than needed, to find out whether there is a next page.
+            .limit(limit + 1)
+            .getRawMany<PagePosition>();
+        const pageRows = rows.slice(0, limit);
+
+        const found = await this.mediaItemRepository.find({
+            where: { id: In(pageRows.map((r) => r.id)) },
+            relations: { categories: { thumbnail: true } },
+        });
+        const itemsByID = new Map(found.map((item) => [item.id, item]));
+        const items = pageRows.flatMap((r) => itemsByID.get(r.id) ?? []);
+        for (const item of items) item.categories.forEach(hideRecycled);
+
+        return {
+            items,
+            total,
+            nextCursor:
+                rows.length > limit
+                    ? encodeCursor(pageRows[pageRows.length - 1])
+                    : null,
+        };
     }
 
     async findAll(includeRecycled: boolean = false): Promise<MediaItem[]> {
@@ -301,6 +379,11 @@ export class MediaItemService implements OnApplicationBootstrap {
             ) {
                 await this.thumbnailQueue.add('thumbnail', savedItem);
                 await this.transcodeQueue.add('transcode', savedItem);
+            } else if (needsImageThumbnail(savedItem.mediaType)) {
+                // Not waited for, as apps show the original until it is done.
+                this.queueImageThumbnails([savedItem.id]).catch((e) =>
+                    this.logger.error('Failed to queue a thumbnail:', e),
+                );
             }
 
             return {
@@ -364,6 +447,11 @@ export class MediaItemService implements OnApplicationBootstrap {
     }
 
     async onApplicationBootstrap() {
+        // Not waited for, so that it can't hold up the start.
+        this.queueMissingThumbnails().catch((e) =>
+            this.logger.error('Failed to queue missing thumbnails:', e),
+        );
+
         try {
             const result = await this.queueExistingGifs();
             if (result) {
@@ -375,6 +463,49 @@ export class MediaItemService implements OnApplicationBootstrap {
                 error,
             );
         }
+    }
+
+    /** Queues thumbnails for images without one, or whose thumbnail is gone. */
+    async queueMissingThumbnails() {
+        const items = await this.mediaItemRepository.find({
+            select: { id: true, mediaType: true, thumbnailPath: true },
+        });
+        const files = new Set(
+            await readdir(
+                join(this.configService.get('UPLOAD_DIRECTORY')!, 'thumbnails'),
+            ).catch(() => []),
+        );
+        const missingIDs = items
+            .filter(
+                (i) =>
+                    needsImageThumbnail(i.mediaType) &&
+                    !(i.thumbnailPath && files.has(basename(i.thumbnailPath))),
+            )
+            .map((i) => i.id);
+        if (missingIDs.length === 0) return;
+
+        // A low priority, so that new uploads don't have to wait for these.
+        await this.queueImageThumbnails(missingIDs, 10);
+        this.logger.log(
+            `Queued thumbnails for ${missingIDs.length} existing images.`,
+        );
+    }
+
+    private async queueImageThumbnails(ids: string[], priority?: number) {
+        await this.thumbnailQueue.addBulk(
+            ids.map((id) => ({
+                name: 'thumbnail',
+                data: { id },
+                opts: {
+                    // Keeps an image from being queued twice. Finished jobs have
+                    // to go, or it could never be queued again.
+                    jobId: `thumbnail-${id}`,
+                    removeOnComplete: true,
+                    removeOnFail: true,
+                    priority,
+                },
+            })),
+        );
     }
 
     async queueExistingGifs() {

@@ -39,10 +39,10 @@ export class CategoryService {
         return category;
     }
 
-    async findAll() {
+    async findAll(includeMedia = true) {
         const categories = await this.categoryRepository.find({
             relations: {
-                mediaItems: {
+                mediaItems: includeMedia && {
                     categories: {
                         thumbnail: true,
                     },
@@ -54,11 +54,11 @@ export class CategoryService {
         return categories.map(hideRecycled);
     }
 
-    async findOne(id: string) {
+    async findOne(id: string, includeMedia = true) {
         const category = await this.categoryRepository.findOne({
             where: { id },
             relations: {
-                mediaItems: {
+                mediaItems: includeMedia && {
                     categories: {
                         thumbnail: true,
                     },
@@ -70,6 +70,8 @@ export class CategoryService {
         if (!category) return null;
 
         hideRecycled(category);
+        if (!includeMedia) return category;
+
         return {
             ...category,
             mediaItems: category.mediaItems.sort((a, b) => b.views - a.views),

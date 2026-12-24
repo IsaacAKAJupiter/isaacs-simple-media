@@ -40,8 +40,9 @@ export class MediaItemDto {
     mediaType!: string;
 
     @ApiProperty({
-        example: 'storage/thumbnails/79e3831d-541c-4fa6-b2e4-77503ef22f60.jpg',
-        description: 'Path to a generated thumbnail for video files.',
+        example: 'thumbnails/79e3831d-541c-4fa6-b2e4-77503ef22f60.webp',
+        description:
+            'Path under /static of the thumbnail of an image, once it exists.',
         nullable: true,
     })
     thumbnailPath!: string | null;

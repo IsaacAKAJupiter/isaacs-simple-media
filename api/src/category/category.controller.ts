@@ -65,9 +65,18 @@ export class CategoryController {
 
     @Get()
     @ApiOperation({ summary: 'Retrieve all categories' })
+    @ApiQuery({
+        name: 'includeMedia',
+        required: false,
+        type: Boolean,
+        description: 'Whether to return the media items. Defaults to true.',
+    })
     @ApiOkResponse({ description: 'List of categories.', type: [CategoryDto] })
-    findAll() {
-        return this.categoryService.findAll();
+    findAll(
+        @Query('includeMedia', new ParseBoolPipe({ optional: true }))
+        includeMedia?: boolean,
+    ) {
+        return this.categoryService.findAll(includeMedia);
     }
 
     @Get(':id')
@@ -77,13 +86,23 @@ export class CategoryController {
         required: true,
         description: 'The ID of the category to retrieve',
     })
+    @ApiQuery({
+        name: 'includeMedia',
+        required: false,
+        type: Boolean,
+        description: 'Whether to return the media items. Defaults to true.',
+    })
     @ApiOkResponse({
         description: 'The category has been successfully retrieved.',
         type: CategoryDto,
     })
     @ApiNotFoundResponse({ description: 'Category not found.' })
-    async findOne(@Param('id') id: string) {
-        const category = await this.categoryService.findOne(id);
+    async findOne(
+        @Param('id') id: string,
+        @Query('includeMedia', new ParseBoolPipe({ optional: true }))
+        includeMedia?: boolean,
+    ) {
+        const category = await this.categoryService.findOne(id, includeMedia);
         if (!category) throw new NotFoundException();
         return category;
     }

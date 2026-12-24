@@ -11,6 +11,7 @@ import {
     Param,
     ParseArrayPipe,
     ParseEnumPipe,
+    ParseIntPipe,
     ParseUUIDPipe,
     Patch,
     Post,
@@ -35,7 +36,9 @@ import {
 } from '@nestjs/swagger';
 import { AddOrRemoveSingleCategoryDto } from './dto/add-single-to-category.dto';
 import { MediaItemDto } from './dto/media-item.dto';
+import { MediaPageDto } from './dto/media-page.dto';
 import { MediaItemService } from './media-item.service';
+import { MediaSort } from './media-page';
 import { ShuffleMedia, ShuffleOrder } from './shuffle';
 
 const StringListPipe = new ParseArrayPipe({ items: String, optional: true });
@@ -68,6 +71,48 @@ export class MediaItemController {
     })
     uncategorisedMediaItems() {
         return this.mediaService.uncategorisedMediaItems();
+    }
+
+    @Get('page')
+    @ApiOperation({ summary: 'Get a page of the media items in a category.' })
+    @ApiQuery({
+        name: 'category',
+        required: true,
+        type: String,
+        description: 'A category ID, or uncategorised.',
+    })
+    @ApiQuery({
+        name: 'sort',
+        required: false,
+        enum: MediaSort,
+        description: 'Defaults to most-viewed.',
+    })
+    @ApiQuery({
+        name: 'cursor',
+        required: false,
+        type: String,
+        description: 'The nextCursor of the page before, with the same sort.',
+    })
+    @ApiQuery({
+        name: 'limit',
+        required: false,
+        type: Number,
+        description: 'The size of the page, up to 500. Defaults to 60.',
+    })
+    @ApiOkResponse({
+        description: 'A page of media items.',
+        type: MediaPageDto,
+    })
+    @ApiBadRequestResponse({ description: 'Bad Request.' })
+    @ApiNotFoundResponse({ description: 'Category not found.' })
+    mediaItemsPage(
+        @Query('category') category: string,
+        @Query('sort', new ParseEnumPipe(MediaSort, { optional: true }))
+        sort?: MediaSort,
+        @Query('cursor') cursor?: string,
+        @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
+    ) {
+        return this.mediaService.page({ category, sort, cursor, limit });
     }
 
     @Get('recycled')
