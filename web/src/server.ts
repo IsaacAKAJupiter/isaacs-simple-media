@@ -9,11 +9,19 @@ import { join } from 'node:path';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
-const allowedHosts = process.env['ALLOWED_HOSTS']
-  ? process.env['ALLOWED_HOSTS'].split(',').map((host) => host.trim())
-  : process.env['ALLOWED_HOST']
-    ? [process.env['ALLOWED_HOST']]
-    : [];
+/** Angular compares host names only, so this also accepts addresses and ports. */
+function toHostname(host: string): string {
+  return host
+    .trim()
+    .replace(/^[a-z]+:\/\//i, '')
+    .replace(/\/.*$/, '')
+    .replace(/:\d+$/, '');
+}
+
+const allowedHosts = (process.env['ALLOWED_HOSTS'] || process.env['ALLOWED_HOST'] || '')
+  .split(',')
+  .map(toHostname)
+  .filter((host) => host !== '');
 
 const app = express();
 const angularApp = new AngularNodeAppEngine({ trustProxyHeaders: true, allowedHosts });
