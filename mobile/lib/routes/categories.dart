@@ -102,12 +102,13 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
                   }
 
                   if (index == 3) {
-                    return CategoryCard(category: null);
+                    return CategoryCard(category: null, onReturn: _refresh);
                   }
 
                   final category = filteredCategories[index - 4];
                   return CategoryCard(
                     category: category,
+                    onReturn: _refresh,
                     onDelete: () => _deleteCategory(category),
                     onTrashAll: category.mediaItems?.isNotEmpty ?? false
                         ? () => _trashAll(category)
@@ -229,6 +230,10 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
     if (!mounted) return;
     categories = response.data?.toList() ?? [];
     _filterCategories();
+  }
+
+  void _refresh() {
+    if (mounted) _getCategories();
   }
 
   Future<void> _deleteCategory(CategoryDto category) async {

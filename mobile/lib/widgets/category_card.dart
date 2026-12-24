@@ -15,11 +15,15 @@ class CategoryCard extends StatelessWidget {
   /// it if this is set.
   final VoidCallback? onTrashAll;
 
+  /// Called after returning from the category's media, which may have changed.
+  final VoidCallback? onReturn;
+
   const CategoryCard({
     super.key,
     required this.category,
     this.onDelete,
     this.onTrashAll,
+    this.onReturn,
   });
 
   @override
@@ -33,14 +37,15 @@ class CategoryCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 8.0),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
       child: InkWell(
-        onTap: () {
-          Navigator.push(
+        onTap: () async {
+          await Navigator.push(
             context,
-            MaterialPageRoute(
+            MaterialPageRoute<void>(
               builder: (context) =>
                   MediaGridRoute(categoryID: category?.id, title: name),
             ),
           );
+          onReturn?.call();
         },
         child: Stack(
           children: [
