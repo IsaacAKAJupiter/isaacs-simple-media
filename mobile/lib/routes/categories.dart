@@ -3,8 +3,10 @@ import 'package:isaacs_simple_media_mobile/api_config.dart';
 import 'package:isaacs_simple_media_mobile/routes/duplicates.dart';
 import 'package:isaacs_simple_media_mobile/routes/provision.dart';
 import 'package:isaacs_simple_media_mobile/routes/trash.dart';
+import 'package:isaacs_simple_media_mobile/routes/upload.dart';
 import 'package:isaacs_simple_media_mobile/show_shuffle.dart';
 import 'package:isaacs_simple_media_mobile/shuffle_settings.dart';
+import 'package:isaacs_simple_media_mobile/upload_files.dart';
 import 'package:isaacs_simple_media_mobile/widgets/category_card.dart';
 import 'package:isaacs_simple_media_mobile/widgets/delete_category_dialog.dart';
 import 'package:isaacs_simple_media_mobile/widgets/shuffle_settings_sheet.dart';
@@ -39,7 +41,32 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
       _getCategories();
       _getCategoryTags();
       _loadShuffleSettings();
+      // Only here, so that shared files wait until the app is unlocked.
+      SharedFiles.listen(_uploadShared);
     }
+  }
+
+  @override
+  void dispose() {
+    SharedFiles.stopListening(_uploadShared);
+    super.dispose();
+  }
+
+  void _uploadShared() {
+    if (mounted) _upload(SharedFiles.take());
+  }
+
+  Future<void> _pickAndUpload() async {
+    final files = await pickUploadFiles();
+    if (files.isNotEmpty) await _upload(Future.value(files));
+  }
+
+  Future<void> _upload(Future<List<UploadFile>> files) async {
+    if (!mounted) return;
+    final uploaded = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (context) => UploadRoute(files: files)),
+    );
+    if (uploaded == true && mounted) await _getCategories();
   }
 
   void _redirectToProvision() {
@@ -60,6 +87,11 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
       appBar: AppBar(
         title: const Text('Categories'),
         actions: [
+          IconButton(
+            tooltip: 'Upload',
+            icon: const Icon(Icons.upload),
+            onPressed: _pickAndUpload,
+          ),
           IconButton(
             tooltip: 'Duplicates',
             icon: const Icon(Icons.copy_outlined),

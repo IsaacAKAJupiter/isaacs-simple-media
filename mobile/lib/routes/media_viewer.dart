@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
+import 'package:isaacs_simple_media_mobile/save_media.dart';
 import 'package:isaacs_simple_media_mobile/widgets/zoomable_video_player.dart';
 import 'package:openapi/openapi.dart';
 import 'package:photo_view/photo_view.dart';
@@ -87,7 +88,10 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
               backgroundColor: Colors.transparent,
               elevation: 0,
               iconTheme: const IconThemeData(color: Colors.white),
-              actions: [_buildFavouriteButton(currentItem)],
+              actions: [
+                _buildFavouriteButton(currentItem),
+                _buildMoreButton(currentItem),
+              ],
             )
           : null,
       body: Stack(
@@ -218,6 +222,7 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
               ),
               onPressed: _isTrashing ? null : _trashCurrentItem,
             ),
+          _buildMoreButton(item),
           IconButton(
             tooltip: 'Close',
             icon: const Icon(Icons.close, color: Colors.white, size: 28),
@@ -225,6 +230,23 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildMoreButton(MediaItemDto item) {
+    return PopupMenuButton<void>(
+      tooltip: 'More',
+      iconColor: Colors.white,
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          onTap: () => saveToDevice(context, item),
+          child: const Text('Save to this device'),
+        ),
+        PopupMenuItem(
+          onTap: () => shareMedia(context, item),
+          child: const Text('Share'),
+        ),
+      ],
     );
   }
 

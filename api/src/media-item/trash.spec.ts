@@ -121,6 +121,23 @@ describe('Trash', () => {
         );
     });
 
+    it('finds out the type of a file that is sent without one', async () => {
+        const path = join(root, 'typeless');
+        await writeFile(path, PNG);
+        const result = await mediaItems.create({
+            file: {
+                path,
+                originalname: 'typeless.png',
+                mimetype: 'application/octet-stream',
+            },
+            deleteOnFail: true,
+        });
+        expect(result).toMatchObject({
+            result: 'success',
+            mediaItem: { mediaType: 'image/png', extension: 'png' },
+        });
+    });
+
     it('keeps recycled items in a category when its tags change', async () => {
         const category = await categories.create({ name: 'Cats' });
         const item = await upload('a', category.id);
