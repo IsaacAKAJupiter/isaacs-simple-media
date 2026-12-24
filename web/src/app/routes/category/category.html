@@ -1,4 +1,54 @@
 @let category = this.category();
+
+<dialog
+  #trashAllDialog
+  aria-labelledby="trashAllTitle"
+  class="fixed inset-0 size-auto max-h-none max-w-none overflow-y-auto bg-transparent backdrop:bg-white/50"
+>
+  @let counts = trashAllCounts();
+  <div class="h-full w-full flex flex-col items-center justify-center">
+    <div class="m-4 p-4 bg-secondary rounded-lg text-white w-full max-w-md">
+      <h3 id="trashAllTitle" class="text-lg font-semibold mb-2 break-words">
+        Trash all media in "{{ category?.name }}"?
+      </h3>
+      <p class="mb-2">
+        {{ counts.trashing }} {{ counts.trashing === 1 ? 'item goes' : 'items go' }} to the trash.
+        @if (counts.shared > 0 && !trashAllIncludeShared()) {
+          {{ counts.shared }} also in other categories
+          {{ counts.shared === 1 ? 'stays' : 'stay' }} where
+          {{ counts.shared === 1 ? 'it is' : 'they are' }}.
+        }
+        The category is kept.
+      </p>
+      @if (counts.shared > 0) {
+        <label class="mb-2 flex gap-2 items-center cursor-pointer">
+          <input
+            type="checkbox"
+            [checked]="trashAllIncludeShared()"
+            (change)="trashAllIncludeShared.set(!trashAllIncludeShared())"
+          />
+          Also trash {{ counts.shared }} in other categories
+        </label>
+      }
+      <div class="flex space-x-2 items-center justify-end">
+        <button
+          (click)="trashAllDialog.close()"
+          class="cursor-pointer bg-primary hover:bg-primary-200 text-white font-bold py-2 px-4 rounded"
+        >
+          Cancel
+        </button>
+        <button
+          (click)="trashAll()"
+          [disabled]="trashAllWorking() || counts.trashing === 0"
+          class="cursor-pointer bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          Move to Trash
+        </button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
 <div class="p-4">
   <button
     [routerLink]="'/categories'"
@@ -7,9 +57,19 @@
     Back to Categories
   </button>
 
-  <h2 class="text-2xl font-bold mb-4">
-    {{ category ? 'Category: ' + (category.name || 'Loading...') : 'Uncategorised Media' }}
-  </h2>
+  <div class="flex flex-wrap gap-2 justify-between items-center mb-4">
+    <h2 class="text-2xl font-bold">
+      {{ category ? 'Category: ' + (category.name || 'Loading...') : 'Uncategorised Media' }}
+    </h2>
+    @if (category && this.mediaItems()?.length) {
+      <button
+        (click)="openTrashAll()"
+        class="cursor-pointer bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded"
+      >
+        Trash All
+      </button>
+    }
+  </div>
 
   @if (category && category.tags && category.tags.length > 0) {
     <div class="mb-4 flex flex-wrap gap-2">

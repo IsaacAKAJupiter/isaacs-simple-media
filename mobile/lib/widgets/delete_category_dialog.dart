@@ -26,6 +26,7 @@ class _DeleteCategoryDialogState extends State<DeleteCategoryDialog> {
 
   String _media = 'keep';
   String? _moveTo;
+  bool _includeShared = false;
   bool _working = false;
   bool _failed = false;
 
@@ -42,6 +43,7 @@ class _DeleteCategoryDialogState extends State<DeleteCategoryDialog> {
         id: widget.category.id,
         media: _media,
         moveTo: _media == 'move' ? _moveTo : null,
+        includeShared: _media == 'trash' ? _includeShared : null,
       );
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
@@ -97,7 +99,7 @@ class _DeleteCategoryDialogState extends State<DeleteCategoryDialog> {
 
   List<Widget> _buildOptions(List<MediaItemDto> items) {
     final shared = items.where((i) => i.categories.length > 1).length;
-    final only = items.length - shared;
+    final trashing = _includeShared ? items.length : items.length - shared;
 
     return [
       Text(
@@ -150,11 +152,22 @@ class _DeleteCategoryDialogState extends State<DeleteCategoryDialog> {
               value: 'trash',
               title: const Text('Move to trash'),
               subtitle: Text(
-                '$only ${only == 1 ? 'item goes' : 'items go'} to the trash.'
-                '${shared > 0 ? ' $shared also in other categories '
+                '$trashing ${trashing == 1 ? 'item goes' : 'items go'} to the trash.'
+                '${shared > 0 && !_includeShared ? ' $shared also in other categories '
                           '${shared == 1 ? 'stays' : 'stay'} there.' : ''}',
               ),
             ),
+            if (_media == 'trash' && shared > 0)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text('Also trash $shared in other categories'),
+                value: _includeShared,
+                onChanged: _working
+                    ? null
+                    : (value) =>
+                          setState(() => _includeShared = value ?? false),
+              ),
           ],
         ),
       ),

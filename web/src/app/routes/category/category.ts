@@ -59,6 +59,16 @@ export class Category implements OnDestroy {
     return tags.filter((t) => !categoryTags.includes(t.id));
   });
   readonly selectedTag = signal<number | null>(null);
+  readonly trashAllIncludeShared = signal<boolean>(false);
+  readonly trashAllWorking = signal<boolean>(false);
+  readonly trashAllCounts = computed(() => {
+    const items = this.mediaItems() ?? [];
+    const shared = items.filter((i) => (i.categories ?? []).length > 1).length;
+    return {
+      shared,
+      trashing: this.trashAllIncludeShared() ? items.length : items.length - shared,
+    };
+  });
   private uploadSuccessSubscription?: Subscription;
   private masonry?: Masonry;
   private imagesLoadedCB = this._imagesLoadedCB.bind(this);
@@ -68,6 +78,7 @@ export class Category implements OnDestroy {
   private categoryTagsApi?: CategoryTagsApi;
 
   private masonryDiv = viewChild<ElementRef<HTMLDivElement>>('masonryDiv');
+  private trashAllDialog = viewChild.required<ElementRef<HTMLDialogElement>>('trashAllDialog');
 
   constructor() {
     afterNextRender(async () => {
@@ -183,6 +194,32 @@ export class Category implements OnDestroy {
 
     this.mediaItems.update((i) => (i ?? []).filter((mi) => !trashedIDs.has(mi.id)));
     this.checkedMediaItems.set(new Set());
+  }
+
+  async openTrashAll() {
+    this.trashAllIncludeShared.set(false);
+    // Items may have been uploaded or moved since the page loaded.
+    await this.loadMedia();
+    this.trashAllDialog().nativeElement.showModal();
+  }
+
+  async trashAll() {
+    const categoryID = this.categoryID();
+    if (!this.categoriesApi || !categoryID || this.trashAllWorking()) return;
+
+    this.trashAllWorking.set(true);
+    try {
+      await this.categoriesApi.recycleCategoryMedia(categoryID, this.trashAllIncludeShared());
+    } catch {
+      alert('Failed moving the media to the trash.');
+      return;
+    } finally {
+      this.trashAllWorking.set(false);
+    }
+
+    this.trashAllDialog().nativeElement.close();
+    this.checkedMediaItems.set(new Set());
+    await this.loadMedia();
   }
 
   async setAsThumbnail() {

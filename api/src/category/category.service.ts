@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { In, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { CategoryTag } from '../category-tag/entities/category-tag.entity';
 import { MediaItem } from '../media-item/entities/media-item.entity';
 import { CategoryMediaAction } from './category-media-action';
@@ -87,12 +87,12 @@ export class CategoryService {
 
     /**
      * Deletes a category, and moves or trashes its media first if asked to.
-     * Trashing leaves out items that are also in another category.
      */
     async remove(
         id: string,
         media = CategoryMediaAction.Keep,
         moveTo?: string,
+        includeShared = false,
     ) {
         return this.categoryRepository.manager.transaction(async (manager) => {
             const category = await manager.findOneBy(Category, { id });
@@ -116,23 +116,20 @@ export class CategoryService {
                     [moveTo, id],
                 );
             } else if (media === CategoryMediaAction.Trash) {
-                await manager
-                    .createQueryBuilder()
-                    .update(MediaItem)
-                    .set({ recycledAt: new Date() })
-                    .where('recycled_at IS NULL')
-                    .andWhere(
-                        'id IN (SELECT media_item_id FROM category_media_items WHERE category_id = :id)',
-                        { id },
-                    )
-                    .andWhere(
-                        'id NOT IN (SELECT media_item_id FROM category_media_items WHERE category_id <> :id)',
-                    )
-                    .execute();
+                await this.trashMedia(manager, id, includeShared);
             }
 
             return manager.remove(category);
         });
+    }
+
+    /** Trashes the media in a category, and keeps the category. */
+    async recycleMedia(id: string, includeShared = false) {
+        const { manager } = this.categoryRepository;
+        if (!(await manager.existsBy(Category, { id }))) return false;
+
+        await this.trashMedia(manager, id, includeShared);
+        return true;
     }
 
     async addTag(id: string, addCategoryTagDto: AddCategoryTagDto) {
@@ -161,6 +158,29 @@ export class CategoryService {
         category.tags = category.tags.filter((tag) => tag.id !== tagID);
         await this.categoryRepository.save(category);
         return this.findOne(id);
+    }
+
+    /** Leaves out items that are also in another category unless includeShared. */
+    private async trashMedia(
+        manager: EntityManager,
+        id: string,
+        includeShared: boolean,
+    ) {
+        const query = manager
+            .createQueryBuilder()
+            .update(MediaItem)
+            .set({ recycledAt: new Date() })
+            .where('recycled_at IS NULL')
+            .andWhere(
+                'id IN (SELECT media_item_id FROM category_media_items WHERE category_id = :id)',
+                { id },
+            );
+        if (!includeShared) {
+            query.andWhere(
+                'id NOT IN (SELECT media_item_id FROM category_media_items WHERE category_id <> :id)',
+            );
+        }
+        await query.execute();
     }
 
     /**

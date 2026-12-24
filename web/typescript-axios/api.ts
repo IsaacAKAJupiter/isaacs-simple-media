@@ -553,14 +553,54 @@ export const CategoriesApiAxiosParamCreator = function (configuration?: Configur
         },
         /**
          * 
-         * @summary Delete a category by ID
-         * @param {string} id The ID of the category to delete
-         * @param {RemoveMediaEnum} [media] What to do with the media in the category. Defaults to keep. Trash skips media that is also in another category.
-         * @param {string} [moveTo] The ID of the category to move the media to, when media is move
+         * @summary Recycle the media in a category
+         * @param {string} id The ID of the category to recycle the media of
+         * @param {boolean} [includeShared] Whether to also trash media that is in another category. Defaults to false.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        remove: async (id: string, media?: RemoveMediaEnum, moveTo?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        recycleCategoryMedia: async (id: string, includeShared?: boolean, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('recycleCategoryMedia', 'id', id)
+            const localVarPath = `/category/{id}/recycle-media`
+                .replace(`{${"id"}}`, encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PATCH', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (includeShared !== undefined) {
+                localVarQueryParameter['includeShared'] = includeShared;
+            }
+
+
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Delete a category by ID
+         * @param {string} id The ID of the category to delete
+         * @param {RemoveMediaEnum} [media] What to do with the media in the category. Defaults to keep.
+         * @param {string} [moveTo] The ID of the category to move the media to, when media is move
+         * @param {boolean} [includeShared] Whether to also trash media that is in another category. Defaults to false.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        remove: async (id: string, media?: RemoveMediaEnum, moveTo?: string, includeShared?: boolean, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('remove', 'id', id)
             const localVarPath = `/category/{id}`
@@ -582,6 +622,10 @@ export const CategoriesApiAxiosParamCreator = function (configuration?: Configur
 
             if (moveTo !== undefined) {
                 localVarQueryParameter['moveTo'] = moveTo;
+            }
+
+            if (includeShared !== undefined) {
+                localVarQueryParameter['includeShared'] = includeShared;
             }
 
 
@@ -737,15 +781,30 @@ export const CategoriesApiFp = function(configuration?: Configuration) {
         },
         /**
          * 
-         * @summary Delete a category by ID
-         * @param {string} id The ID of the category to delete
-         * @param {RemoveMediaEnum} [media] What to do with the media in the category. Defaults to keep. Trash skips media that is also in another category.
-         * @param {string} [moveTo] The ID of the category to move the media to, when media is move
+         * @summary Recycle the media in a category
+         * @param {string} id The ID of the category to recycle the media of
+         * @param {boolean} [includeShared] Whether to also trash media that is in another category. Defaults to false.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async remove(id: string, media?: RemoveMediaEnum, moveTo?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.remove(id, media, moveTo, options);
+        async recycleCategoryMedia(id: string, includeShared?: boolean, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.recycleCategoryMedia(id, includeShared, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['CategoriesApi.recycleCategoryMedia']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Delete a category by ID
+         * @param {string} id The ID of the category to delete
+         * @param {RemoveMediaEnum} [media] What to do with the media in the category. Defaults to keep.
+         * @param {string} [moveTo] The ID of the category to move the media to, when media is move
+         * @param {boolean} [includeShared] Whether to also trash media that is in another category. Defaults to false.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async remove(id: string, media?: RemoveMediaEnum, moveTo?: string, includeShared?: boolean, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.remove(id, media, moveTo, includeShared, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['CategoriesApi.remove']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -830,15 +889,27 @@ export const CategoriesApiFactory = function (configuration?: Configuration, bas
         },
         /**
          * 
-         * @summary Delete a category by ID
-         * @param {string} id The ID of the category to delete
-         * @param {RemoveMediaEnum} [media] What to do with the media in the category. Defaults to keep. Trash skips media that is also in another category.
-         * @param {string} [moveTo] The ID of the category to move the media to, when media is move
+         * @summary Recycle the media in a category
+         * @param {string} id The ID of the category to recycle the media of
+         * @param {boolean} [includeShared] Whether to also trash media that is in another category. Defaults to false.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        remove(id: string, media?: RemoveMediaEnum, moveTo?: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
-            return localVarFp.remove(id, media, moveTo, options).then((request) => request(axios, basePath));
+        recycleCategoryMedia(id: string, includeShared?: boolean, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.recycleCategoryMedia(id, includeShared, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Delete a category by ID
+         * @param {string} id The ID of the category to delete
+         * @param {RemoveMediaEnum} [media] What to do with the media in the category. Defaults to keep.
+         * @param {string} [moveTo] The ID of the category to move the media to, when media is move
+         * @param {boolean} [includeShared] Whether to also trash media that is in another category. Defaults to false.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        remove(id: string, media?: RemoveMediaEnum, moveTo?: string, includeShared?: boolean, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.remove(id, media, moveTo, includeShared, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -922,16 +993,30 @@ export class CategoriesApi extends BaseAPI {
 
     /**
      * 
-     * @summary Delete a category by ID
-     * @param {string} id The ID of the category to delete
-     * @param {RemoveMediaEnum} [media] What to do with the media in the category. Defaults to keep. Trash skips media that is also in another category.
-     * @param {string} [moveTo] The ID of the category to move the media to, when media is move
+     * @summary Recycle the media in a category
+     * @param {string} id The ID of the category to recycle the media of
+     * @param {boolean} [includeShared] Whether to also trash media that is in another category. Defaults to false.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof CategoriesApi
      */
-    public remove(id: string, media?: RemoveMediaEnum, moveTo?: string, options?: RawAxiosRequestConfig) {
-        return CategoriesApiFp(this.configuration).remove(id, media, moveTo, options).then((request) => request(this.axios, this.basePath));
+    public recycleCategoryMedia(id: string, includeShared?: boolean, options?: RawAxiosRequestConfig) {
+        return CategoriesApiFp(this.configuration).recycleCategoryMedia(id, includeShared, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Delete a category by ID
+     * @param {string} id The ID of the category to delete
+     * @param {RemoveMediaEnum} [media] What to do with the media in the category. Defaults to keep.
+     * @param {string} [moveTo] The ID of the category to move the media to, when media is move
+     * @param {boolean} [includeShared] Whether to also trash media that is in another category. Defaults to false.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof CategoriesApi
+     */
+    public remove(id: string, media?: RemoveMediaEnum, moveTo?: string, includeShared?: boolean, options?: RawAxiosRequestConfig) {
+        return CategoriesApiFp(this.configuration).remove(id, media, moveTo, includeShared, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

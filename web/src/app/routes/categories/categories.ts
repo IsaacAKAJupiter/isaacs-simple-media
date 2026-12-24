@@ -44,6 +44,7 @@ export class Categories {
   readonly deletingCategory = signal<CategoryDto | null>(null);
   readonly deleteMediaAction = signal<RemoveMediaEnum>('keep');
   readonly deleteMoveTo = signal<string>('');
+  readonly deleteIncludeShared = signal<boolean>(false);
   readonly deleteWorking = signal<boolean>(false);
   readonly deleteCounts = computed(() => {
     const items = this.deletingCategory()?.mediaItems ?? [];
@@ -156,6 +157,7 @@ export class Categories {
     this.deletingCategory.set(category);
     this.deleteMediaAction.set('keep');
     this.deleteMoveTo.set('');
+    this.deleteIncludeShared.set(false);
     this.deleteCategoryDialog().nativeElement.showModal();
   }
 
@@ -166,10 +168,11 @@ export class Categories {
     const media = this.deleteMediaAction();
     const moveTo = media === 'move' ? this.deleteMoveTo() : undefined;
     if (media === 'move' && !moveTo) return;
+    const includeShared = media === 'trash' && this.deleteIncludeShared();
 
     this.deleteWorking.set(true);
     try {
-      await this.categoriesApi.remove(category.id, media, moveTo);
+      await this.categoriesApi.remove(category.id, media, moveTo, includeShared);
     } catch {
       alert('Failed deleting category.');
       return;

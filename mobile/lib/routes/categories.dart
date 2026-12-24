@@ -5,6 +5,7 @@ import 'package:isaacs_simple_media_mobile/routes/provision.dart';
 import 'package:isaacs_simple_media_mobile/routes/trash.dart';
 import 'package:isaacs_simple_media_mobile/widgets/category_card.dart';
 import 'package:isaacs_simple_media_mobile/widgets/delete_category_dialog.dart';
+import 'package:isaacs_simple_media_mobile/widgets/trash_all_dialog.dart';
 import 'package:openapi/openapi.dart';
 
 class CategoriesRoute extends StatefulWidget {
@@ -105,6 +106,9 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
                   return CategoryCard(
                     category: category,
                     onDelete: () => _deleteCategory(category),
+                    onTrashAll: category.mediaItems?.isNotEmpty ?? false
+                        ? () => _trashAll(category)
+                        : null,
                   );
                 },
               ),
@@ -222,6 +226,14 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
     categories?.removeWhere((c) => c.id == category.id);
     _filterCategories();
     await _getCategories();
+  }
+
+  Future<void> _trashAll(CategoryDto category) async {
+    final trashed = await showDialog<bool>(
+      context: context,
+      builder: (context) => TrashAllDialog(category: category),
+    );
+    if (trashed == true && mounted) await _getCategories();
   }
 
   Future<void> _getCategoryTags() async {

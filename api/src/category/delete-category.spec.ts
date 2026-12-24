@@ -102,6 +102,41 @@ describe('Deleting a category', () => {
         expect(trashed.recycledAt!.getTime()).toBe(0);
     });
 
+    it('trashes shared media too when asked', async () => {
+        await service.remove(
+            doomed,
+            CategoryMediaAction.Trash,
+            undefined,
+            true,
+        );
+        expect(await service.findOne(doomed)).toBeNull();
+        expect(await state()).toEqual({
+            both: [['Other'], true],
+            only: [[], true],
+            trashed: [[], true],
+            unrelated: [['Other'], false],
+        });
+    });
+
+    it('trashes the media and keeps the category', async () => {
+        expect(await service.recycleMedia(doomed)).toBe(true);
+        const category = await service.findOne(doomed);
+        expect(category!.mediaItems.map((i) => i.id)).toEqual(['both']);
+        expect(await state()).toEqual({
+            both: [['Doomed', 'Other'], false],
+            only: [['Doomed'], true],
+            trashed: [['Doomed'], true],
+            unrelated: [['Other'], false],
+        });
+
+        await service.recycleMedia(doomed, true);
+        expect((await service.findOne(doomed))!.mediaItems).toEqual([]);
+        expect((await state()).both).toEqual([['Doomed', 'Other'], true]);
+        expect((await state()).unrelated).toEqual([['Other'], false]);
+
+        expect(await service.recycleMedia('missing')).toBe(false);
+    });
+
     it('changes nothing when the target category is not usable', async () => {
         const before = await state();
         for (const target of [undefined, doomed, 'missing']) {

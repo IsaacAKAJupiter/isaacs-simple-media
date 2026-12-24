@@ -9,6 +9,7 @@ import {
     InternalServerErrorException,
     NotFoundException,
     Param,
+    ParseBoolPipe,
     ParseEnumPipe,
     ParseIntPipe,
     Patch,
@@ -136,7 +137,7 @@ export class CategoryController {
         required: false,
         enum: CategoryMediaAction,
         description:
-            'What to do with the media in the category. Defaults to keep. Trash skips media that is also in another category.',
+            'What to do with the media in the category. Defaults to keep.',
     })
     @ApiQuery({
         name: 'moveTo',
@@ -144,6 +145,13 @@ export class CategoryController {
         type: String,
         description:
             'The ID of the category to move the media to, when media is move',
+    })
+    @ApiQuery({
+        name: 'includeShared',
+        required: false,
+        type: Boolean,
+        description:
+            'Whether to also trash media that is in another category. Defaults to false.',
     })
     @ApiOkResponse({
         description: 'The category has been successfully deleted.',
@@ -158,11 +166,51 @@ export class CategoryController {
         )
         media?: CategoryMediaAction,
         @Query('moveTo') moveTo?: string,
+        @Query('includeShared', new ParseBoolPipe({ optional: true }))
+        includeShared?: boolean,
     ) {
-        const result = await this.categoryService.remove(id, media, moveTo);
+        const result = await this.categoryService.remove(
+            id,
+            media,
+            moveTo,
+            includeShared,
+        );
         if (!result) throw new NotFoundException();
 
         return { message: 'Category deleted successfully.' };
+    }
+
+    @Patch(':id/recycle-media')
+    @ApiOperation({ summary: 'Recycle the media in a category' })
+    @ApiParam({
+        name: 'id',
+        required: true,
+        description: 'The ID of the category to recycle the media of',
+    })
+    @ApiQuery({
+        name: 'includeShared',
+        required: false,
+        type: Boolean,
+        description:
+            'Whether to also trash media that is in another category. Defaults to false.',
+    })
+    @ApiOkResponse({
+        description: 'The media has been successfully recycled.',
+    })
+    @ApiNotFoundResponse({ description: 'Category not found.' })
+    @ApiBadRequestResponse({ description: 'Bad Request.' })
+    async recycleCategoryMedia(
+        @Param('id') id: string,
+        @Query('includeShared', new ParseBoolPipe({ optional: true }))
+        includeShared?: boolean,
+    ) {
+        const found = await this.categoryService.recycleMedia(
+            id,
+            includeShared,
+        );
+        if (!found) throw new NotFoundException();
+
+        return { message: 'Media recycled successfully.' };
     }
 
     @Post(':id/tag')

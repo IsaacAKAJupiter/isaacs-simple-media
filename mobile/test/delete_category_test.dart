@@ -37,12 +37,14 @@ Map<String, dynamic> _itemJson(String id, List<String> categoryIDs) => {
 void main() {
   late HttpServer server;
   late List<String> deletes;
+  late List<String> patches;
   late Map<String, List<Object>> categories;
   late bool failDeletes;
 
   setUp(() async {
     HttpOverrides.global = null;
     deletes = [];
+    patches = [];
     failDeletes = false;
     categories = {
       'a': [
@@ -64,6 +66,13 @@ void main() {
           request.response.statusCode = 500;
         } else {
           categories.remove(request.uri.pathSegments.last);
+        }
+      } else if (request.method == 'PATCH') {
+        patches.add(request.uri.toString());
+        if (failDeletes) {
+          request.response.statusCode = 500;
+        } else {
+          categories[request.uri.pathSegments[1]] = [];
         }
       } else if (request.uri.path == '/category') {
         body = [
@@ -98,7 +107,7 @@ void main() {
     }
   }
 
-  Future<void> openDialog(WidgetTester tester, String id) async {
+  Future<void> openMenu(WidgetTester tester, String id) async {
     tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
@@ -107,6 +116,10 @@ void main() {
     await settle(tester);
     await tester.tap(find.byTooltip('Options for Category $id'));
     await settle(tester);
+  }
+
+  Future<void> openDialog(WidgetTester tester, String id) async {
+    await openMenu(tester, id);
     await tester.tap(find.text('Delete category'));
     await settle(tester);
     expect(find.text('Delete "Category $id"?'), findsOneWidget);
@@ -157,7 +170,54 @@ void main() {
     await tester.tap(find.text('Move to trash'));
     await settle(tester);
     await confirm(tester);
-    expect(deletes, ['/category/a?media=trash']);
+    expect(deletes, ['/category/a?media=trash&includeShared=false']);
+  });
+
+  testWidgets('can trash shared media too', (tester) async {
+    await openDialog(tester, 'a');
+    expect(find.byType(CheckboxListTile), findsNothing);
+    await tester.tap(find.text('Move to trash'));
+    await settle(tester);
+    await tester.tap(find.text('Also trash 1 in other categories'));
+    await settle(tester);
+    expect(find.text('2 items go to the trash.'), findsOneWidget);
+    await confirm(tester);
+    expect(deletes, ['/category/a?media=trash&includeShared=true']);
+  });
+
+  testWidgets('trashes all media and keeps the category', (tester) async {
+    await openMenu(tester, 'a');
+    await tester.tap(find.text('Trash all media'));
+    await settle(tester);
+    expect(find.textContaining('1 item goes to the trash.'), findsOneWidget);
+    await tester.tap(find.text('Move to trash'));
+    await settle(tester);
+
+    expect(patches, ['/category/a/recycle-media?includeShared=false']);
+    expect(deletes, isEmpty);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Category a'), findsOneWidget);
+  });
+
+  testWidgets('needs the checkbox when all media is shared', (tester) async {
+    await openMenu(tester, 'b');
+    await tester.tap(find.text('Trash all media'));
+    await settle(tester);
+    await tester.tap(find.text('Move to trash'));
+    await settle(tester);
+    expect(patches, isEmpty);
+
+    await tester.tap(find.text('Also trash 1 in other categories'));
+    await settle(tester);
+    await tester.tap(find.text('Move to trash'));
+    await settle(tester);
+    expect(patches, ['/category/b/recycle-media?includeShared=true']);
+  });
+
+  testWidgets('has no trash all for an empty category', (tester) async {
+    await openMenu(tester, 'c');
+    expect(find.text('Delete category'), findsOneWidget);
+    expect(find.text('Trash all media'), findsNothing);
   });
 
   testWidgets('has no media options for an empty category', (tester) async {

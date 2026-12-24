@@ -171,16 +171,26 @@
               />
               <span>
                 Move to trash
+                @let trashing = deleteIncludeShared() ? counts.total : counts.only;
                 <span class="block text-sm text-gray-300"
-                  >{{ counts.only }} {{ counts.only === 1 ? 'item goes' : 'items go' }} to the
-                  trash.
-                  @if (counts.shared > 0) {
+                  >{{ trashing }} {{ trashing === 1 ? 'item goes' : 'items go' }} to the trash.
+                  @if (counts.shared > 0 && !deleteIncludeShared()) {
                     {{ counts.shared }} also in other categories
                     {{ counts.shared === 1 ? 'stays' : 'stay' }} there.
                   }
                 </span>
               </span>
             </label>
+            @if (deleteMediaAction() === 'trash' && counts.shared > 0) {
+              <label class="ml-6 flex gap-2 items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  [checked]="deleteIncludeShared()"
+                  (change)="deleteIncludeShared.set(!deleteIncludeShared())"
+                />
+                Also trash {{ counts.shared }} in other categories
+              </label>
+            }
           </div>
         }
         <div class="flex space-x-2 items-center justify-end">

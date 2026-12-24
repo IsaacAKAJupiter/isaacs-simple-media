@@ -181,7 +181,7 @@ No authorization required
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **remove**
-> remove(id, media, moveTo)
+> remove(id, media, moveTo, includeShared)
 
 Delete a category by ID
 
@@ -191,11 +191,12 @@ import 'package:openapi/api.dart';
 
 final api = Openapi().getCategoriesApi();
 final String id = id_example; // String | The ID of the category to delete
-final String media = media_example; // String | What to do with the media in the category. Defaults to keep. Trash skips media that is also in another category.
+final String media = media_example; // String | What to do with the media in the category. Defaults to keep.
 final String moveTo = moveTo_example; // String | The ID of the category to move the media to, when media is move
+final bool includeShared = true; // bool | Whether to also trash media that is in another category. Defaults to false.
 
 try {
-    api.remove(id, media, moveTo);
+    api.remove(id, media, moveTo, includeShared);
 } catch on DioException (e) {
     print('Exception when calling CategoriesApi->remove: $e\n');
 }
@@ -206,7 +207,7 @@ try {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
  **id** | **String**| The ID of the category to delete |
- **media** | **String**| What to do with the media in the category. Defaults to keep. Trash skips media that is also in another category. | [optional]
+ **media** | **String**| What to do with the media in the category. Defaults to keep. | [optional]
  **moveTo** | **String**| The ID of the category to move the media to, when media is move | [optional]
 
 ### Return type

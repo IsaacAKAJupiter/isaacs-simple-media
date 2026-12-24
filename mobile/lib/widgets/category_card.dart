@@ -11,7 +11,16 @@ class CategoryCard extends StatelessWidget {
   /// without it.
   final VoidCallback? onDelete;
 
-  const CategoryCard({super.key, required this.category, this.onDelete});
+  /// Called when the user picks trash all from the card's menu, which only shows
+  /// it if this is set.
+  final VoidCallback? onTrashAll;
+
+  const CategoryCard({
+    super.key,
+    required this.category,
+    this.onDelete,
+    this.onTrashAll,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -130,6 +139,11 @@ class CategoryCard extends StatelessWidget {
                     shadows: [Shadow(blurRadius: 4, color: Colors.black)],
                   ),
                   itemBuilder: (context) => [
+                    if (onTrashAll != null)
+                      PopupMenuItem(
+                        onTap: onTrashAll,
+                        child: const Text('Trash all media'),
+                      ),
                     PopupMenuItem(
                       onTap: onDelete,
                       child: const Text('Delete category'),
