@@ -6,17 +6,26 @@ import { CHROMA_SIZE, LUMA_SIZE } from './image-fingerprint';
  * were only resized or recompressed usually score over 0.97. Different pages of
  * text, which are the hardest to tell apart, score up to 0.91.
  */
-export const MIN_SIMILARITY = 0.95;
+const MIN_SIMILARITY = 0.95;
 
 /** The most that colours can differ on average, out of 255. */
-export const MAX_COLOUR_DIFFERENCE = 8;
+const MAX_COLOUR_DIFFERENCE = 8;
 
 /**
- * The most that any one area can differ in brightness, out of 255. Tells apart
- * images that are the same except for one part, such as a caption.
+ * The most that any one area can differ in brightness, out of 255, and how many
+ * times more than a typical area. A copy differs a little everywhere, while the
+ * same photo with another caption differs a lot in one place. Differences below
+ * the minimum are never held against it.
  */
-export const MAX_AREA_DIFFERENCE = 24;
+const MAX_AREA_DIFFERENCE = 24;
+const MIN_AREA_DIFFERENCE = 5;
+const MAX_AREA_RATIO = 4;
 
+/**
+ * How many times closer to identical a cropped copy has to get by lining it up.
+ * Otherwise the difference is in what the images show.
+ */
+const MIN_CROP_GAIN = 2;
 /** How much can be cut off each side, as a share of the size of the image. */
 const CROPS = [0, 0.02, 0.04, 0.06, 0.08];
 
@@ -29,53 +38,32 @@ const AREA_SIZE = LUMA_SIZE / 8;
 /** How much is cut off the left, top, right and bottom. */
 type Crop = [number, number, number, number];
 
-export interface Similarity {
-    similarity: number;
-    colourDifference: number;
-    areaDifference: number;
-}
-
+/** Compares two signatures, allowing for one being a slightly cropped copy. */
 export function isSimilar(a: Uint8Array, b: Uint8Array): boolean {
-    const result = compareSignatures(a, b);
+    if (colourDifference(a, b) > MAX_COLOUR_DIFFERENCE) return false;
+
+    const similarity = correlation(a, b);
+    if (similarity >= MIN_SIMILARITY) {
+        const { largest, typical } = areaDifferences(a, b);
+        const limit = Math.max(MIN_AREA_DIFFERENCE, typical * MAX_AREA_RATIO);
+        if (largest <= Math.min(limit, MAX_AREA_DIFFERENCE)) return true;
+    }
     return (
-        result.similarity >= MIN_SIMILARITY &&
-        result.colourDifference <= MAX_COLOUR_DIFFERENCE &&
-        result.areaDifference <= MAX_AREA_DIFFERENCE
+        similarity >= MIN_SIMILARITY_TO_ALIGN &&
+        (isCropped(a, b, similarity) || isCropped(b, a, similarity))
     );
 }
 
-/** Compares two signatures, allowing for one being a slightly cropped copy. */
-export function compareSignatures(a: Uint8Array, b: Uint8Array): Similarity {
-    const uncropped: Crop = [0, 0, 0, 0];
-    let similarity = correlation(a, b);
-    let aligned = { whole: a, part: b, crop: uncropped };
-
-    if (
-        similarity >= MIN_SIMILARITY_TO_ALIGN &&
-        (similarity < MIN_SIMILARITY ||
-            areaDifference(a, b) > MAX_AREA_DIFFERENCE)
-    ) {
-        for (const [whole, part] of [
-            [a, b],
-            [b, a],
-        ]) {
-            const best = findCrop(whole, part);
-            if (best.similarity <= similarity) continue;
-            similarity = best.similarity;
-            aligned = { whole, part, crop: best.crop };
-        }
-    }
-
-    return {
-        similarity,
-        colourDifference: colourDifference(a, b),
-        areaDifference: areaDifference(
-            cropLuma(aligned.whole, aligned.crop),
-            aligned.part,
-        ),
-    };
+/** Whether one image is a part of the other, given how similar they are now. */
+function isCropped(whole: Uint8Array, part: Uint8Array, similarity: number) {
+    const aligned = findCrop(whole, part);
+    return (
+        aligned.similarity >= MIN_SIMILARITY &&
+        1 - similarity >= MIN_CROP_GAIN * (1 - aligned.similarity) &&
+        areaDifferences(cropLuma(whole, aligned.crop), part).largest <=
+            MAX_AREA_DIFFERENCE
+    );
 }
-
 /** Finds the crop of the whole image that looks the most like the part. */
 function findCrop(whole: Uint8Array, part: Uint8Array) {
     const crop: Crop = [0, 0, 0, 0];
@@ -161,10 +149,10 @@ function correlation(a: ArrayLike<number>, b: ArrayLike<number>): number {
 }
 
 /**
- * The difference in brightness of the area that differs the most, after taking
- * away the overall difference in brightness.
+ * How much the area that differs the most and a typical area differ in
+ * brightness, after taking away the overall difference in brightness.
  */
-function areaDifference(a: ArrayLike<number>, b: ArrayLike<number>): number {
+function areaDifferences(a: ArrayLike<number>, b: ArrayLike<number>) {
     let sum = 0;
     for (let i = 0; i < LUMA_LENGTH; i++) sum += a[i] - b[i];
     const offset = sum / LUMA_LENGTH;
@@ -173,11 +161,12 @@ function areaDifference(a: ArrayLike<number>, b: ArrayLike<number>): number {
     for (let i = 0; i < LUMA_LENGTH; i++) {
         const row = Math.floor(i / LUMA_SIZE / AREA_SIZE);
         const column = Math.floor((i % LUMA_SIZE) / AREA_SIZE);
-        areas[row * 8 + column] += Math.abs(a[i] - b[i] - offset);
+        areas[row * 8 + column] +=
+            Math.abs(a[i] - b[i] - offset) / (AREA_SIZE * AREA_SIZE);
     }
-    return Math.max(...areas) / (AREA_SIZE * AREA_SIZE);
+    areas.sort();
+    return { largest: areas[areas.length - 1], typical: areas[32] };
 }
-
 function colourDifference(a: Uint8Array, b: Uint8Array): number {
     const length = CHROMA_SIZE * CHROMA_SIZE * 2;
     let sum = 0;

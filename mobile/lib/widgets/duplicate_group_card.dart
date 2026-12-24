@@ -33,8 +33,8 @@ class _DuplicateGroupCardState extends State<DuplicateGroupCard>
   @override
   bool get wantKeepAlive => true;
 
-  /// The server puts the best image first.
-  late final Set<String> _keptIDs = {widget.images.first.item.id};
+  /// Nothing is picked for the trash up front, as a match can be wrong.
+  late final Set<String> _keptIDs = {for (final i in widget.images) i.item.id};
   bool _addCategories = true;
 
   /// The categories of the trashed images that a kept image isn't in.
@@ -98,10 +98,14 @@ class _DuplicateGroupCardState extends State<DuplicateGroupCard>
                     ? (value) => setState(() => _addCategories = value!)
                     : null,
               ),
-            if (_keptIDs.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(8),
-                child: Text('Choose at least one to keep.'),
+            if (_keptIDs.isEmpty || trashCount == 0)
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  _keptIDs.isEmpty
+                      ? 'Choose at least one to keep.'
+                      : 'Untick the ones you don\'t want to keep.',
+                ),
               ),
             Wrap(
               alignment: WrapAlignment.end,
@@ -118,7 +122,11 @@ class _DuplicateGroupCardState extends State<DuplicateGroupCard>
                           _addCategories ? missing : [],
                         )
                       : null,
-                  child: Text('Move $trashCount to trash'),
+                  child: Text(
+                    trashCount == 0
+                        ? 'Move to trash'
+                        : 'Move $trashCount to trash',
+                  ),
                 ),
               ],
             ),

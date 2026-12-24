@@ -195,14 +195,17 @@ describe('Duplicates', () => {
             await upload(`page${i}.png`, page(i).png());
         }
 
-        const photo = await picture(1);
-        const caption = (x: number) =>
+        const caption = (x: number, height: number) =>
             Buffer.from(
-                `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}"><rect x="${x}" y="380" width="280" height="70" fill="#fff"/></svg>`,
+                `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}"><rect x="${x}" y="400" width="280" height="${height}" fill="#fff"/></svg>`,
             );
-        for (const x of [20, 340]) {
-            const image = photo.clone().composite([{ input: caption(x) }]);
-            await upload(`caption${x}.png`, image.png());
+        for (const height of [70, 30]) {
+            for (const x of [20, 340]) {
+                const image = (await picture(height)).composite([
+                    { input: caption(x, height) },
+                ]);
+                await upload(`caption${height}-${x}.png`, image.png());
+            }
         }
 
         const colourful = await picture(2);

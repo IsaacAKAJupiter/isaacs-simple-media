@@ -226,7 +226,8 @@ export class Duplicates {
       const choice = choices.get(key(images));
       return {
         images,
-        keptIDs: choice?.keptIDs ?? new Set([images[0].item.id]),
+        // Nothing is picked for the trash up front, as a match can be wrong.
+        keptIDs: choice?.keptIDs ?? new Set(images.map((i) => i.item.id)),
         addCategories: choice?.addCategories ?? true,
       };
     });

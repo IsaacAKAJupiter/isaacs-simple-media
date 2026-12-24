@@ -185,6 +185,8 @@ void main() {
   }
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pump();
     await tester.tap(finder);
     await settle(tester);
   }
@@ -209,6 +211,11 @@ void main() {
 
   Finder keep(String id) => find.byKey(ValueKey('keep-$id'));
 
+  Future<void> untickCopies(WidgetTester tester) async {
+    await tap(tester, keep('small'));
+    await tap(tester, keep('cropped'));
+  }
+
   testApp('opens from the categories and shows details', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: CategoriesRoute()));
     await settle(tester);
@@ -223,8 +230,16 @@ void main() {
     expect(trash, isEmpty);
   });
 
-  testApp('keeps the best one, adds categories and undoes', (tester) async {
+  testApp('trashes nothing until images are unticked', (tester) async {
     await openDuplicates(tester);
+    await tap(tester, find.text('Move to trash'));
+    expect(trash, isEmpty);
+    expect(find.byType(DuplicateGroupCard), findsOneWidget);
+  });
+
+  testApp('keeps one, adds categories and undoes', (tester) async {
+    await openDuplicates(tester);
+    await untickCopies(tester);
     expect(find.text('Add the kept image to Category b'), findsOneWidget);
     await tap(tester, find.text('Move 2 to trash'));
     expect(trash, {'small', 'cropped'});
@@ -240,6 +255,7 @@ void main() {
 
   testApp('keeps the chosen ones without adding categories', (tester) async {
     await openDuplicates(tester);
+    await untickCopies(tester);
     await tap(tester, keep('best'));
     expect(find.text('Choose at least one to keep.'), findsOneWidget);
     await tap(tester, find.text('Move 3 to trash'));
@@ -254,7 +270,7 @@ void main() {
     expect(items['cropped'], isEmpty);
     // The two that were kept still look the same.
     expect(find.text('Duplicates (1)'), findsOneWidget);
-    expect(find.text('Move 1 to trash'), findsOneWidget);
+    expect(find.text('Move to trash'), findsOneWidget);
   });
 
   testApp('marks a group as not duplicates and undoes', (tester) async {
@@ -274,6 +290,7 @@ void main() {
   testApp('trashes nothing when adding a category fails', (tester) async {
     failingIDs.add('best');
     await openDuplicates(tester);
+    await untickCopies(tester);
     await tap(tester, find.text('Move 2 to trash'));
     expect(trash, isEmpty);
     expect(find.textContaining('That failed.'), findsOneWidget);
@@ -284,6 +301,7 @@ void main() {
   testApp('can undo what was done before a failure', (tester) async {
     failingIDs.add('cropped');
     await openDuplicates(tester);
+    await untickCopies(tester);
     await tap(tester, find.text('Move 2 to trash'));
     expect(trash, {'small'});
     expect(
