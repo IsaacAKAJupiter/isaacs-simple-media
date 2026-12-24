@@ -21,6 +21,7 @@ import 'package:openapi/src/model/category_tag_dto.dart';
 import 'package:openapi/src/model/create_category_dto.dart';
 import 'package:openapi/src/model/create_category_tag_dto.dart';
 import 'package:openapi/src/model/media_item_dto.dart';
+import 'package:openapi/src/model/media_page_dto.dart';
 import 'package:openapi/src/model/patch_category_dto.dart';
 
 part 'serializers.g.dart';
@@ -33,6 +34,7 @@ part 'serializers.g.dart';
   CreateCategoryDto,
   CreateCategoryTagDto,
   MediaItemDto,
+  MediaPageDto,
   PatchCategoryDto,
 ])
 Serializers serializers = (_$serializers.toBuilder()

@@ -41,7 +41,7 @@ class _QuickSortRouteState extends State<QuickSortRoute> {
     try {
       final (items, categories) = await (
         _mediaItemsApi.uncategorisedMediaItems(),
-        _categoriesApi.findAll(),
+        _categoriesApi.findAll(includeMedia: false),
       ).wait;
       if (!mounted) return;
       setState(() {

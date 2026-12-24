@@ -1,9 +1,13 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
+import 'package:isaacs_simple_media_mobile/widgets/media_thumbnail.dart';
 import 'package:isaacs_simple_media_mobile/widgets/zoomable_video_player.dart';
 import 'package:openapi/openapi.dart';
 import 'package:photo_view/photo_view.dart';
+
+/// How many items before the last one to start loading more.
+const _loadMoreMargin = 5;
 
 class MediaViewerRoute extends StatefulWidget {
   const MediaViewerRoute({
@@ -15,6 +19,7 @@ class MediaViewerRoute extends StatefulWidget {
     this.allowTrash = true,
     this.onTrashed,
     this.onRestored,
+    this.loadMore,
   });
 
   final List<MediaItemDto> mediaItems;
@@ -30,6 +35,10 @@ class MediaViewerRoute extends StatefulWidget {
   /// can happen after the viewer has closed.
   final void Function(String id)? onRestored;
 
+  /// Called near the end of the list, if there may be more items than
+  /// [mediaItems]. Returns all items there are now, old and new.
+  final Future<List<MediaItemDto>> Function()? loadMore;
+
   @override
   State<MediaViewerRoute> createState() => _MediaViewerRouteState();
 }
@@ -41,6 +50,12 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
   bool _showUI = true;
   bool _isTrashing = false;
   late final List<MediaItemDto> _mediaItems = List.of(widget.mediaItems);
+
+  /// The items that were ever in the list, including trashed ones.
+  late final Set<String> _knownIDs = {
+    for (final item in widget.mediaItems) item.id,
+  };
+  bool _isLoadingMore = false;
 
   final mediaItemsApi = MediaItemApi(ApiConfig.dio(), standardSerializers);
 
@@ -58,6 +73,7 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
     _currentIndex = widget.initialIndex;
     _pageController = PageController(initialPage: _currentIndex);
     _incrementMediaItemViews(_currentIndex);
+    _loadMoreIfNeeded();
   }
 
   @override
@@ -101,6 +117,7 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
                   _isZoomed = false;
                 });
                 _incrementMediaItemViews(index);
+                _loadMoreIfNeeded();
               },
               itemBuilder: (context, index) {
                 final item = _mediaItems[index];
@@ -231,24 +248,22 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
       );
     }
 
-    final isVideo = thumbnail.mediaType.startsWith('video/');
-    final thumbnailUrl = isVideo
-        ? '${ApiConfig.baseUrl}/static/thumbnails/${thumbnail.id}.png'
-        : '${ApiConfig.baseUrl}/static/${thumbnail.id}.${thumbnail.extension_}';
+    return MediaThumbnail(thumbnail);
+  }
 
-    return CachedNetworkImage(
-      imageUrl: thumbnailUrl,
-      fit: BoxFit.cover,
-      placeholder: (context, url) => const Center(
-        child: SizedBox(
-          width: 20,
-          height: 20,
-          child: CircularProgressIndicator(strokeWidth: 2.0),
-        ),
-      ),
-      errorWidget: (context, url, error) =>
-          const Icon(Icons.error, color: Colors.redAccent),
-    );
+  Future<void> _loadMoreIfNeeded() async {
+    final loadMore = widget.loadMore;
+    if (loadMore == null || _isLoadingMore) return;
+    if (_currentIndex < _mediaItems.length - _loadMoreMargin) return;
+
+    _isLoadingMore = true;
+    final items = await loadMore();
+    _isLoadingMore = false;
+    // An empty list means that the viewer is closing.
+    if (!mounted || _mediaItems.isEmpty) return;
+    setState(() {
+      _mediaItems.addAll(items.where((item) => _knownIDs.add(item.id)));
+    });
   }
 
   Future<void> _incrementMediaItemViews(int index) async {
@@ -328,6 +343,7 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
     });
     _syncPage();
     if (wasCurrent) _incrementMediaItemViews(_currentIndex);
+    _loadMoreIfNeeded();
   }
 
   void _insertItem(int index, MediaItemDto item) {

@@ -1,6 +1,5 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:isaacs_simple_media_mobile/api_config.dart';
+import 'package:isaacs_simple_media_mobile/widgets/media_thumbnail.dart';
 import 'package:openapi/openapi.dart';
 
 class MediaGridItem extends StatefulWidget {
@@ -32,9 +31,6 @@ class _MediaGridItemState extends State<MediaGridItem>
 
     final isVideo = widget.item.mediaType.startsWith('video/');
     final isGIF = widget.item.mediaType == 'image/gif';
-    final thumbnailUrl = isVideo || isGIF
-        ? '${ApiConfig.baseUrl}/static/thumbnails/${widget.item.id}.png'
-        : '${ApiConfig.baseUrl}/static/${widget.item.id}.${widget.item.extension_}';
 
     return GestureDetector(
       onTap: widget.onTap,
@@ -43,13 +39,7 @@ class _MediaGridItemState extends State<MediaGridItem>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            CachedNetworkImage(
-              imageUrl: thumbnailUrl,
-              fit: BoxFit.cover,
-              placeholder: (context, url) =>
-                  const Center(child: CircularProgressIndicator()),
-              errorWidget: (context, url, error) => const Icon(Icons.error),
-            ),
+            MediaThumbnail(widget.item),
             if (isVideo || isGIF)
               Positioned(
                 top: 4,

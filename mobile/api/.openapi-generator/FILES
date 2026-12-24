@@ -38,6 +38,7 @@ lib/src/model/create_category_dto.dart
 lib/src/model/create_category_tag_dto.dart
 lib/src/model/date.dart
 lib/src/model/media_item_dto.dart
+lib/src/model/media_page_dto.dart
 lib/src/model/patch_category_dto.dart
 lib/src/serializers.dart
 pubspec.yaml

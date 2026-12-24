@@ -65,19 +65,24 @@ void main() {
   };
 
   /// Answers like the API does. Returns null for a request that fails.
-  Object? answer(String method, List<String> path, Map<String, dynamic> body) {
+  Object? answer(String method, Uri uri, Map<String, dynamic> body) {
     final visible = items.keys.where((id) => !trash.contains(id));
-    switch ((method, path)) {
+    switch ((method, uri.pathSegments)) {
       case ('GET', ['category']):
         return categories.map(categoryJson).toList();
       case ('POST', ['category']):
         categories.add(body['name'] as String);
         return categoryJson(body['name'] as String);
-      case ('GET', ['category', final id]):
-        return categoryJson(id, [
+      case ('GET', ['media-item', 'page']):
+        final category = uri.queryParameters['category'];
+        final page = [
           for (final item in visible)
-            if (items[item]!.contains(id)) itemJson(item),
-        ]);
+            if (category == 'uncategorised'
+                ? items[item]!.isEmpty
+                : items[item]!.contains(category))
+              itemJson(item),
+        ];
+        return {'items': page, 'total': page.length, 'nextCursor': null};
       case ('PATCH', ['category', final id]):
         thumbnails.add('$id ${(body['thumbnail'] as Map)['id']}');
         return categoryJson(id);
@@ -132,7 +137,7 @@ void main() {
         final body = text.isEmpty
             ? <String, dynamic>{}
             : jsonDecode(text) as Map<String, dynamic>;
-        final result = answer(request.method, request.uri.pathSegments, body);
+        final result = answer(request.method, request.uri, body);
         if (result == null) response.statusCode = 400;
         response.headers.contentType = ContentType.json;
         response.write(jsonEncode(result ?? {}));

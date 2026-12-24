@@ -20,7 +20,7 @@ part 'media_item_dto.g.dart';
 /// * [size] - The size of the file in bytes.
 /// * [contentHash] - The SHA-256 content hash of the file.
 /// * [mediaType] - The MIME type of the file.
-/// * [thumbnailPath] - Path to a generated thumbnail for video files.
+/// * [thumbnailPath] - Path under /static of the thumbnail of an image, once it exists.
 /// * [createdAt] 
 /// * [recycledAt] - If set, the item is considered in the trash.
 /// * [views] - The number of times this media item has been viewed.
@@ -51,7 +51,7 @@ abstract class MediaItemDto implements Built<MediaItemDto, MediaItemDtoBuilder> 
   @BuiltValueField(wireName: r'mediaType')
   String get mediaType;
 
-  /// Path to a generated thumbnail for video files.
+  /// Path under /static of the thumbnail of an image, once it exists.
   @BuiltValueField(wireName: r'thumbnailPath')
   JsonObject? get thumbnailPath;
 

@@ -1,7 +1,6 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:isaacs_simple_media_mobile/api_config.dart';
 import 'package:isaacs_simple_media_mobile/routes/media_grid.dart';
+import 'package:isaacs_simple_media_mobile/widgets/media_thumbnail.dart';
 import 'package:openapi/openapi.dart';
 
 class CategoryCard extends StatelessWidget {
@@ -169,18 +168,6 @@ class CategoryCard extends StatelessWidget {
       );
     }
 
-    final isVideo = thumbnail.mediaType.startsWith('video/');
-    final thumbnailUrl = isVideo
-        ? '${ApiConfig.baseUrl}/static/thumbnails/${thumbnail.id}.png'
-        : '${ApiConfig.baseUrl}/static/${thumbnail.id}.${thumbnail.extension_}';
-
-    return CachedNetworkImage(
-      imageUrl: thumbnailUrl,
-      fit: BoxFit.cover,
-      placeholder: (context, url) =>
-          const Center(child: CircularProgressIndicator()),
-      errorWidget: (context, url, error) =>
-          const Icon(Icons.error, color: Colors.redAccent),
-    );
+    return MediaThumbnail(thumbnail);
   }
 }

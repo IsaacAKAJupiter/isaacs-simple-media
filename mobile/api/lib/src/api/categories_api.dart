@@ -219,6 +219,7 @@ class CategoriesApi {
   /// 
   ///
   /// Parameters:
+  /// * [includeMedia] - Whether to return the media items. Defaults to true.
   /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
   /// * [headers] - Can be used to add additional headers to the request
   /// * [extras] - Can be used to add flags to the request
@@ -229,6 +230,7 @@ class CategoriesApi {
   /// Returns a [Future] containing a [Response] with a [BuiltList<CategoryDto>] as data
   /// Throws [DioException] if API call or serialization fails
   Future<Response<BuiltList<CategoryDto>>> findAll({ 
+    bool? includeMedia,
     CancelToken? cancelToken,
     Map<String, dynamic>? headers,
     Map<String, dynamic>? extra,
@@ -249,9 +251,14 @@ class CategoriesApi {
       validateStatus: validateStatus,
     );
 
+    final _queryParameters = <String, dynamic>{
+      if (includeMedia != null) r'includeMedia': encodeQueryParameter(_serializers, includeMedia, const FullType(bool)),
+    };
+
     final _response = await _dio.request<Object>(
       _path,
       options: _options,
+      queryParameters: _queryParameters,
       cancelToken: cancelToken,
       onSendProgress: onSendProgress,
       onReceiveProgress: onReceiveProgress,
@@ -293,6 +300,7 @@ class CategoriesApi {
   ///
   /// Parameters:
   /// * [id] - The ID of the category to retrieve
+  /// * [includeMedia] - Whether to return the media items. Defaults to true.
   /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
   /// * [headers] - Can be used to add additional headers to the request
   /// * [extras] - Can be used to add flags to the request
@@ -304,6 +312,7 @@ class CategoriesApi {
   /// Throws [DioException] if API call or serialization fails
   Future<Response<CategoryDto>> findOne({ 
     required String id,
+    bool? includeMedia,
     CancelToken? cancelToken,
     Map<String, dynamic>? headers,
     Map<String, dynamic>? extra,
@@ -324,9 +333,14 @@ class CategoriesApi {
       validateStatus: validateStatus,
     );
 
+    final _queryParameters = <String, dynamic>{
+      if (includeMedia != null) r'includeMedia': encodeQueryParameter(_serializers, includeMedia, const FullType(bool)),
+    };
+
     final _response = await _dio.request<Object>(
       _path,
       options: _options,
+      queryParameters: _queryParameters,
       cancelToken: cancelToken,
       onSendProgress: onSendProgress,
       onReceiveProgress: onReceiveProgress,

@@ -45,7 +45,7 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
       final response = await CategoriesApi(
         ApiConfig.dio(),
         standardSerializers,
-      ).findAll();
+      ).findAll(includeMedia: false);
       if (!mounted) return;
       setState(() {
         _categories =

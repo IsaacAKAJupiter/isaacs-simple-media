@@ -1,5 +1,8 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
+import 'package:isaacs_simple_media_mobile/media_sort.dart';
 import 'package:isaacs_simple_media_mobile/routes/media_viewer.dart';
 import 'package:isaacs_simple_media_mobile/routes/quick_sort.dart';
 import 'package:isaacs_simple_media_mobile/show_shuffle.dart';
@@ -7,6 +10,14 @@ import 'package:isaacs_simple_media_mobile/shuffle_settings.dart';
 import 'package:isaacs_simple_media_mobile/widgets/category_picker_sheet.dart';
 import 'package:isaacs_simple_media_mobile/widgets/media_grid_item.dart';
 import 'package:openapi/openapi.dart';
+
+const _pageSize = 60;
+
+/// The most items that the API returns at once.
+const _maxPageSize = 500;
+
+/// How many items before the last one to start loading more.
+const _loadMoreMargin = 20;
 
 class MediaGridRoute extends StatefulWidget {
   const MediaGridRoute({super.key, this.categoryID, required this.title});
@@ -19,7 +30,19 @@ class MediaGridRoute extends StatefulWidget {
 }
 
 class _MediaGridRouteState extends State<MediaGridRoute> {
+  /// The items loaded so far.
   List<MediaItemDto>? _items;
+
+  /// Where the next page starts, or null if everything is loaded.
+  String? _nextCursor;
+  Future<void>? _loadingMore;
+  bool _loadMoreFailed = false;
+
+  /// Goes up with each load, so that the result of an older one is ignored.
+  int _loadID = 0;
+
+  /// One of the keys of [mediaSorts], or null until it is read.
+  String? _sort;
   Object? _error;
   bool _isWorking = false;
   final Set<String> _selectedIDs = {};
@@ -36,35 +59,95 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
     _load();
   }
 
+  /// Loads the list again, with as many items as before to keep the scroll
+  /// position.
   Future<void> _load() async {
+    final loadID = ++_loadID;
     try {
-      final categoryID = widget.categoryID;
-      final List<MediaItemDto> items;
-      if (categoryID != null) {
-        final response = await categoriesApi.findOne(id: categoryID);
-        items = response.data?.mediaItems?.toList() ?? [];
-      } else {
-        final response = await mediaItemsApi.uncategorisedMediaItems();
-        items = response.data?.toList() ?? [];
-      }
-      if (!mounted) return;
+      _sort ??= await loadMediaSort();
+      final wanted = _items?.length ?? 0;
+      final items = <String, MediaItemDto>{};
+      String? cursor;
+      do {
+        final page = await _fetchPage(
+          cursor,
+          max(_pageSize, wanted - items.length),
+        );
+        for (final item in page.items) {
+          items[item.id] = item;
+        }
+        cursor = page.nextCursor;
+      } while (cursor != null && items.length < wanted);
+
+      if (!mounted || loadID != _loadID) return;
       setState(() {
-        _items = items;
+        _items = items.values.toList();
+        _nextCursor = cursor;
+        _loadMoreFailed = false;
         _error = null;
         _trashedIDs.clear();
-        _selectedIDs.retainAll(items.map((i) => i.id));
+        _selectedIDs.retainAll(items.keys);
       });
     } catch (e) {
       debugPrint('Error loading media: $e');
-      if (mounted) setState(() => _error = e);
+      if (mounted && loadID == _loadID) setState(() => _error = e);
     }
   }
 
+  Future<MediaPageDto> _fetchPage(String? cursor, int limit) async {
+    final response = await mediaItemsApi.mediaItemsPage(
+      category: widget.categoryID ?? uncategorisedID,
+      sort: _sort,
+      cursor: cursor,
+      limit: min(limit, _maxPageSize),
+    );
+    return response.data!;
+  }
+
+  /// Adds the next page to the list, if there is one. Sets [_loadMoreFailed]
+  /// instead of throwing.
+  Future<void> _loadMore({int limit = _pageSize}) async {
+    final cursor = _nextCursor;
+    if (cursor == null) return;
+    await (_loadingMore ??= _loadNextPage(cursor, limit));
+  }
+
+  Future<void> _loadNextPage(String cursor, int limit) async {
+    try {
+      final page = await _fetchPage(cursor, limit);
+      // The list may have been loaded again in the meantime.
+      if (!mounted || cursor != _nextCursor) return;
+      final loadedIDs = {for (final item in _items!) item.id};
+      setState(() {
+        _items = [
+          ..._items!,
+          ...page.items.where((item) => !loadedIDs.contains(item.id)),
+        ];
+        _nextCursor = page.nextCursor;
+        _loadMoreFailed = false;
+      });
+    } catch (e) {
+      debugPrint('Error loading more media: $e');
+      if (mounted) setState(() => _loadMoreFailed = true);
+    } finally {
+      _loadingMore = null;
+    }
+  }
+
+  /// For use while building. Doesn't try again by itself after a failure.
+  void _loadMoreAfterBuild() {
+    if (_nextCursor == null || _loadingMore != null || _loadMoreFailed) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_loadMoreFailed) _loadMore();
+    });
+  }
+
+  List<MediaItemDto> get _visibleItems =>
+      (_items ?? []).where((item) => !_trashedIDs.contains(item.id)).toList();
+
   @override
   Widget build(BuildContext context) {
-    final items = (_items ?? [])
-        .where((item) => !_trashedIDs.contains(item.id))
-        .toList();
+    final items = _visibleItems;
     final hasSelection = _selectedIDs.isNotEmpty;
 
     return PopScope(
@@ -87,7 +170,7 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
                 )
               : null,
           actions: hasSelection
-              ? _buildSelectionActions(items)
+              ? _buildSelectionActions()
               : [
                   if (widget.categoryID == null && items.isNotEmpty)
                     TextButton(
@@ -98,6 +181,19 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
                     tooltip: 'Shuffle',
                     icon: const Icon(Icons.shuffle),
                     onPressed: _shuffle,
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Sort',
+                    icon: const Icon(Icons.sort),
+                    onSelected: _changeSort,
+                    itemBuilder: (context) => [
+                      for (final MapEntry(:key, :value) in mediaSorts.entries)
+                        CheckedPopupMenuItem(
+                          value: key,
+                          checked: key == _sort,
+                          child: Text(value),
+                        ),
+                    ],
                   ),
                 ],
           bottom: _isWorking
@@ -112,16 +208,14 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
     );
   }
 
-  List<Widget> _buildSelectionActions(List<MediaItemDto> items) {
+  List<Widget> _buildSelectionActions() {
     final inCategory = widget.categoryID != null;
 
     return [
       IconButton(
         tooltip: 'Select all',
         icon: const Icon(Icons.select_all),
-        onPressed: _isWorking
-            ? null
-            : () => setState(() => _selectedIDs.addAll(items.map((i) => i.id))),
+        onPressed: _isWorking ? null : _selectAll,
       ),
       IconButton(
         tooltip: 'Move to trash',
@@ -165,29 +259,103 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
       );
     }
     if (items.isEmpty) {
-      return const Center(child: Text('No media items found.'));
+      // Everything loaded so far may have been trashed.
+      _loadMoreAfterBuild();
+      return Center(
+        child: _nextCursor == null
+            ? const Text('No media items found.')
+            : _buildLoadingMore(),
+      );
     }
 
-    return GridView.builder(
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 4,
-        mainAxisSpacing: 4,
-      ),
-      itemCount: items.length,
-      itemBuilder: (context, index) {
-        final item = items[index];
-        return MediaGridItem(
-          key: ValueKey(item.id),
-          item: item,
-          selected: _selectedIDs.contains(item.id),
-          onTap: () => _selectedIDs.isEmpty
-              ? _viewMediaItem(items, index)
-              : _toggleSelected(item.id),
-          onLongPress: () => _toggleSelected(item.id),
-        );
-      },
+    return CustomScrollView(
+      slivers: [
+        SliverGrid.builder(
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 4,
+            mainAxisSpacing: 4,
+          ),
+          itemCount: items.length,
+          itemBuilder: (context, index) {
+            if (index >= items.length - _loadMoreMargin) _loadMoreAfterBuild();
+
+            final item = items[index];
+            return MediaGridItem(
+              key: ValueKey(item.id),
+              item: item,
+              selected: _selectedIDs.contains(item.id),
+              onTap: () => _selectedIDs.isEmpty
+                  ? _viewMediaItem(items, index)
+                  : _toggleSelected(item.id),
+              onLongPress: () => _toggleSelected(item.id),
+            );
+          },
+        ),
+        // A list only builds the spinner once it is near the screen.
+        SliverList.builder(
+          itemCount: _nextCursor == null ? 0 : 1,
+          itemBuilder: (context, _) => Padding(
+            padding: const EdgeInsets.all(16),
+            child: Center(child: _buildLoadingMore()),
+          ),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom,
+          ),
+        ),
+      ],
     );
+  }
+
+  Widget _buildLoadingMore() {
+    if (!_loadMoreFailed) return const CircularProgressIndicator();
+    return TextButton(
+      onPressed: () {
+        setState(() => _loadMoreFailed = false);
+        _loadMore();
+      },
+      child: const Text('Failed loading more. Try again'),
+    );
+  }
+
+  Future<void> _changeSort(String sort) async {
+    if (sort == _sort) return;
+    setState(() {
+      _sort = sort;
+      _items = null;
+      _nextCursor = null;
+      _error = null;
+    });
+    await saveMediaSort(sort);
+    await _load();
+  }
+
+  /// Selects everything in the category, which has to be loaded first. Selects
+  /// nothing more if that fails, as it would look like everything was selected.
+  Future<void> _selectAll() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _isWorking = true;
+      _loadMoreFailed = false;
+    });
+    while (mounted && _nextCursor != null && !_loadMoreFailed) {
+      await _loadMore(limit: _maxPageSize);
+    }
+    if (!mounted) return;
+
+    setState(() {
+      _isWorking = false;
+      if (!_loadMoreFailed) {
+        _selectedIDs.addAll(_visibleItems.map((item) => item.id));
+      }
+    });
+    if (_loadMoreFailed) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Failed loading everything to select.')),
+      );
+    }
   }
 
   void _toggleSelected(String id) {
@@ -209,6 +377,10 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
           showCategoryInfo: true,
           onTrashed: _onTrashed,
           onRestored: _onRestored,
+          loadMore: () async {
+            await _loadMore();
+            return _visibleItems;
+          },
         );
       },
       transitionBuilder: (ctx, a1, a2, child) {

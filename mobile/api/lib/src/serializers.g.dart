@@ -14,6 +14,7 @@ Serializers _$serializers = (Serializers().toBuilder()
       ..add(CreateCategoryDto.serializer)
       ..add(CreateCategoryTagDto.serializer)
       ..add(MediaItemDto.serializer)
+      ..add(MediaPageDto.serializer)
       ..add(PatchCategoryDto.serializer)
       ..addBuilderFactory(
           const FullType(BuiltList, const [const FullType(CategoryTagDto)]),
@@ -24,6 +25,9 @@ Serializers _$serializers = (Serializers().toBuilder()
       ..addBuilderFactory(
           const FullType(BuiltList, const [const FullType(CategoryTagDto)]),
           () => ListBuilder<CategoryTagDto>())
+      ..addBuilderFactory(
+          const FullType(BuiltList, const [const FullType(MediaItemDto)]),
+          () => ListBuilder<MediaItemDto>())
       ..addBuilderFactory(
           const FullType(BuiltList, const [const FullType(MediaItemDto)]),
           () => ListBuilder<MediaItemDto>())
