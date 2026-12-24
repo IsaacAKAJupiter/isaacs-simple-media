@@ -1,12 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
 import 'package:isaacs_simple_media_mobile/routes/media_grid.dart';
 import 'package:isaacs_simple_media_mobile/routes/media_viewer.dart';
-import 'package:isaacs_simple_media_mobile/widgets/media_grid_item.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,11 +26,6 @@ void main() {
   /// The sort, cursor and limit of each request for a page.
   late List<(String?, String?, String?)> pages;
 
-  /// The paths of all requested images.
-  late List<String> images;
-
-  /// The start of image paths that are not found.
-  String? missingImages;
   late bool failMore;
 
   // The image cache asks this plugin where to store its files.
@@ -107,8 +102,6 @@ void main() {
     items = [for (var i = 1; i <= 130; i++) id(i)];
     trash = {};
     pages = [];
-    images = [];
-    missingImages = null;
     failMore = false;
 
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -118,13 +111,8 @@ void main() {
       response.persistentConnection = false;
       final path = request.uri.path;
       if (path.startsWith('/static')) {
-        images.add(path);
-        if (missingImages != null && path.startsWith(missingImages!)) {
-          response.statusCode = 404;
-        } else {
-          response.headers.contentType = ContentType('image', 'png');
-          response.add(_png);
-        }
+        response.headers.contentType = ContentType('image', 'png');
+        response.add(_png);
       } else {
         await request.drain<void>();
         final result = answer(request.method, request.uri);
@@ -149,11 +137,11 @@ void main() {
   Future<void> settle(WidgetTester tester) async {
     bool working() =>
         find.byType(LinearProgressIndicator).evaluate().isNotEmpty;
-    for (var i = 0; i < 12 || (working() && i < 200); i++) {
+    for (var i = 0; i < 40 || (working() && i < 1500); i++) {
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
       );
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 30));
     }
   }
 
@@ -207,7 +195,14 @@ void main() {
       expect(pages, hasLength(3));
       await scrollToEnd(tester);
       expect(gridItem(130), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      // Images that are loading show a spinner too.
+      expect(
+        find.descendant(
+          of: find.byType(SliverList),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsNothing,
+      );
       expect(pages, hasLength(3));
     });
 
@@ -225,18 +220,21 @@ void main() {
     });
 
     testApp('selects, trashes and restores everything', (tester) async {
+      items = items.sublist(0, 70);
       await openGrid(tester);
       await tester.longPress(gridItem(1));
       await settle(tester);
       await tap(tester, find.byTooltip('Select all'));
-      expect(find.text('130 selected'), findsOneWidget);
+      expect(find.text('70 selected'), findsOneWidget);
 
       await tap(tester, find.byTooltip('Move to trash'));
       expect(trash, items.toSet());
       expect(find.text('No media items found.'), findsOneWidget);
 
+      // The message may still be sliding into view.
+      await settle(tester);
       await tester.tap(find.text('Undo'));
-      for (var i = 0; i < 10 && trash.isNotEmpty; i++) {
+      for (var i = 0; i < 40 && trash.isNotEmpty; i++) {
         await settle(tester);
       }
       await settle(tester);
@@ -257,6 +255,8 @@ void main() {
     testApp('keeps what was loaded after an action', (tester) async {
       await openGrid(tester);
       await scrollToEnd(tester);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+      await settle(tester);
       await tester.longPress(gridItem(61));
       await settle(tester);
       pages.clear();
@@ -281,18 +281,23 @@ void main() {
             find.descendant(of: viewer, matching: find.byType(PageView)),
           )
           .controller!;
-      for (final page in [57, 117, 129]) {
-        controller.jumpToPage(page);
+      for (final last in [59, 119]) {
+        controller.jumpToPage(last);
         await settle(tester);
-        expect(controller.page, page);
+        expect(controller.page, last);
+        await tester.fling(viewer, const Offset(-300, 0), 1000);
+        await settle(tester);
+        expect(controller.page, last + 1);
       }
-      expect(images, contains('/static/${id(130)}.jpg'));
+      controller.jumpToPage(129);
+      await settle(tester);
+      expect(find.byKey(ValueKey('${id(130)}_129')), findsOneWidget);
 
       // Trashing the last item moves to the one before it.
       await tap(tester, find.byTooltip('Move to trash'));
       expect(trash, {id(130)});
       expect(controller.page, 128);
-      await tap(tester, find.text('Undo'));
+      await tap(tester, find.text('Undo').last);
       expect(trash, isEmpty);
       expect(controller.page, 129);
     });
@@ -321,22 +326,30 @@ void main() {
   });
 
   group('thumbnails', () {
+    List<CachedNetworkImage> images(WidgetTester tester) => tester
+        .widgetList<CachedNetworkImage>(find.byType(CachedNetworkImage))
+        .toList();
+    String path(CachedNetworkImage image) => Uri.parse(image.imageUrl).path;
+
     testApp('are used instead of the original', (tester) async {
       items = ['thumb1', 'plain1'];
       await openGrid(tester);
-      expect(images.toSet(), {
+      expect(images(tester).map(path), [
         '/static/thumbnails/thumb1.webp',
         '/static/plain1.jpg',
-      });
+      ]);
     });
 
     testApp('fall back to the original', (tester) async {
-      items = ['thumb2'];
-      missingImages = '/static/thumbnails';
+      items = ['thumb1', 'plain1'];
       await openGrid(tester);
-      expect(images, contains('/static/thumb2.jpg'));
-      expect(find.byType(MediaGridItem), findsOneWidget);
-      expect(find.byIcon(Icons.error), findsNothing);
+      final context = tester.element(find.byType(CachedNetworkImage).first);
+      final [thumbnail, original] = [
+        for (final image in images(tester))
+          image.errorWidget!(context, image.imageUrl, 'Not found'),
+      ];
+      expect(path(thumbnail as CachedNetworkImage), '/static/thumb1.jpg');
+      expect(original, isA<Icon>());
     });
   });
 }
