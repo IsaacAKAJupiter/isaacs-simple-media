@@ -87,8 +87,17 @@ export class MediaItemService implements OnApplicationBootstrap {
     /**
      * Returns some of the media in a category, the uncategorised media, the
      * favourites, the unfinished videos or all media.
+     *
+     * There are no unfinished videos when SHOW_CONTINUE_WATCHING is off, as the
+     * apps hide the category when it is empty.
      */
     async page(options: MediaPageOptions) {
+        if (
+            options.category === CONTINUE_WATCHING &&
+            !this.configService.get<boolean>('SHOW_CONTINUE_WATCHING')
+        ) {
+            return { items: [], total: 0, nextCursor: null };
+        }
         const { value, direction } =
             options.category === CONTINUE_WATCHING
                 ? LAST_PLAYED

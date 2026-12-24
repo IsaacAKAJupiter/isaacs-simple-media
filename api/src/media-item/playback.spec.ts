@@ -15,17 +15,19 @@ describe('Playback', () => {
     let dataSource: DataSource;
     let items: Repository<MediaItem>;
     let service: MediaItemService;
+    let config: Record<string, unknown>;
 
     beforeEach(async () => {
         dataSource = new DataSource(dataSourceOptions(':memory:'));
         await dataSource.initialize();
         items = dataSource.getRepository(MediaItem);
+        config = { SHOW_CONTINUE_WATCHING: true };
         service = new MediaItemService(
             items,
             dataSource.getRepository(Category),
             {} as never,
             {} as never,
-            {} as ConfigService,
+            { get: (key: string) => config[key] } as unknown as ConfigService,
             {} as never,
         );
         for (const id of ['a', 'b', 'c', 'd']) {
@@ -94,6 +96,18 @@ describe('Playback', () => {
         expect(await watching()).toBe('a b');
         await service.unRecycle('c');
         expect(await watching()).toBe('a c b');
+    });
+
+    it('can be hidden, which keeps the positions', async () => {
+        await play('a', 100);
+        config.SHOW_CONTINUE_WATCHING = false;
+        expect(await watching()).toBe('');
+        await play('b', 200);
+        expect(await items.findOneByOrFail({ id: 'b' })).toMatchObject({
+            playbackPosition: 200,
+        });
+        config.SHOW_CONTINUE_WATCHING = true;
+        expect(await watching()).toBe('b a');
     });
 
     it('forgets videos that are finished or removed', async () => {

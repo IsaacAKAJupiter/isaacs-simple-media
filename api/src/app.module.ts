@@ -25,6 +25,7 @@ const envSchema = joi.object({
     UPLOAD_DIRECTORY: joi.string().default('./upload'),
     IMPORT_DIRECTORY: joi.string().default('./import'),
     TRASH_RETENTION_DAYS: joi.number().min(0).default(0),
+    SHOW_CONTINUE_WATCHING: joi.boolean().default(true),
 });
 
 @Module({
