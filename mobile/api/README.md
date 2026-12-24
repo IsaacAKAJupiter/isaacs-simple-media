@@ -74,6 +74,9 @@ Class | Method | HTTP request | Description
 [*CategoryTagsApi*](doc/CategoryTagsApi.md) | [**createCategoryTag**](doc/CategoryTagsApi.md#createcategorytag) | **POST** /category-tag | Create a new category tag
 [*CategoryTagsApi*](doc/CategoryTagsApi.md) | [**deleteCategoryTag**](doc/CategoryTagsApi.md#deletecategorytag) | **DELETE** /category-tag/{id} | Delete a category tag
 [*CategoryTagsApi*](doc/CategoryTagsApi.md) | [**getCategoryTags**](doc/CategoryTagsApi.md#getcategorytags) | **GET** /category-tag | Get all category tags
+[*DuplicatesApi*](doc/DuplicatesApi.md) | [**dismissDuplicates**](doc/DuplicatesApi.md#dismissduplicates) | **POST** /duplicates/dismissals | Mark images as not duplicates of each other.
+[*DuplicatesApi*](doc/DuplicatesApi.md) | [**findDuplicates**](doc/DuplicatesApi.md#findduplicates) | **GET** /duplicates | Get groups of images that look the same.
+[*DuplicatesApi*](doc/DuplicatesApi.md) | [**undoDismissDuplicates**](doc/DuplicatesApi.md#undodismissduplicates) | **DELETE** /duplicates/dismissals/{id} | Undo marking images as not duplicates.
 [*JobsApi*](doc/JobsApi.md) | [**triggerOrphanCleanup**](doc/JobsApi.md#triggerorphancleanup) | **POST** /jobs/cleanup-orphans | Manually trigger a scan to find and remove orphaned media records.
 [*JobsApi*](doc/JobsApi.md) | [**triggerOrphanFileCleanup**](doc/JobsApi.md#triggerorphanfilecleanup) | **POST** /jobs/cleanup-orphan-files | Manually trigger a scan to find and remove orphaned files without media records.
 [*MediaItemApi*](doc/MediaItemApi.md) | [**addMediaItemToCategory**](doc/MediaItemApi.md#addmediaitemtocategory) | **POST** /media-item/{id}/category | Add a media item to a category.
@@ -100,6 +103,11 @@ Class | Method | HTTP request | Description
  - [CategoryTagDto](doc/CategoryTagDto.md)
  - [CreateCategoryDto](doc/CreateCategoryDto.md)
  - [CreateCategoryTagDto](doc/CreateCategoryTagDto.md)
+ - [CreateDismissalDto](doc/CreateDismissalDto.md)
+ - [DismissalDto](doc/DismissalDto.md)
+ - [DuplicateGroupDto](doc/DuplicateGroupDto.md)
+ - [DuplicateGroupsDto](doc/DuplicateGroupsDto.md)
+ - [DuplicateImageDto](doc/DuplicateImageDto.md)
  - [MediaItemDto](doc/MediaItemDto.md)
  - [PatchCategoryDto](doc/PatchCategoryDto.md)
 

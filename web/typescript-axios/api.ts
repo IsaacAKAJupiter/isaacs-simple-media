@@ -180,6 +180,95 @@ export interface CreateCategoryTagDto {
     'colour': string;
 }
 /**
+ *
+ * @export
+ * @interface CreateDismissalDto
+ */
+export interface CreateDismissalDto {
+    /**
+     * The IDs of the images that are not duplicates.
+     * @type {Array<string>}
+     * @memberof CreateDismissalDto
+     */
+    'mediaItemIDs': Array<string>;
+}
+/**
+ *
+ * @export
+ * @interface DismissalDto
+ */
+export interface DismissalDto {
+    /**
+     * The ID to undo the dismissal with.
+     * @type {string}
+     * @memberof DismissalDto
+     */
+    'id': string;
+}
+/**
+ *
+ * @export
+ * @interface DuplicateGroupDto
+ */
+export interface DuplicateGroupDto {
+    /**
+     * The similar images, with the best quality one first.
+     * @type {Array<DuplicateImageDto>}
+     * @memberof DuplicateGroupDto
+     */
+    'images': Array<DuplicateImageDto>;
+}
+/**
+ *
+ * @export
+ * @interface DuplicateGroupsDto
+ */
+export interface DuplicateGroupsDto {
+    /**
+     * The requested groups.
+     * @type {Array<DuplicateGroupDto>}
+     * @memberof DuplicateGroupsDto
+     */
+    'groups': Array<DuplicateGroupDto>;
+    /**
+     * The number of groups there are in total.
+     * @type {number}
+     * @memberof DuplicateGroupsDto
+     */
+    'total': number;
+    /**
+     * The number of images that have not been checked yet.
+     * @type {number}
+     * @memberof DuplicateGroupsDto
+     */
+    'pending': number;
+}
+/**
+ *
+ * @export
+ * @interface DuplicateImageDto
+ */
+export interface DuplicateImageDto {
+    /**
+     * The image, with its categories.
+     * @type {MediaItemDto}
+     * @memberof DuplicateImageDto
+     */
+    'item': MediaItemDto;
+    /**
+     * The width of the image in pixels.
+     * @type {number}
+     * @memberof DuplicateImageDto
+     */
+    'width': number;
+    /**
+     * The height of the image in pixels.
+     * @type {number}
+     * @memberof DuplicateImageDto
+     */
+    'height': number;
+}
+/**
  * 
  * @export
  * @interface MediaItemDto
@@ -1295,6 +1384,263 @@ export class CategoryTagsApi extends BaseAPI {
      */
     public getCategoryTags(options?: RawAxiosRequestConfig) {
         return CategoryTagsApiFp(this.configuration).getCategoryTags(options).then((request) => request(this.axios, this.basePath));
+    }
+}
+
+
+
+/**
+ * DuplicatesApi - axios parameter creator
+ * @export
+ */
+export const DuplicatesApiAxiosParamCreator = function (configuration?: Configuration) {
+    return {
+        /**
+         * 
+         * @summary Mark images as not duplicates of each other.
+         * @param {CreateDismissalDto} createDismissalDto The body containing the media item IDs.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        dismissDuplicates: async (createDismissalDto: CreateDismissalDto, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'createDismissalDto' is not null or undefined
+            assertParamExists('dismissDuplicates', 'createDismissalDto', createDismissalDto)
+            const localVarPath = `/duplicates/dismissals`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(createDismissalDto, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Leaves out trashed images and dismissed groups.
+         * @summary Get groups of images that look the same.
+         * @param {number} [offset] How many groups to skip. Defaults to 0.
+         * @param {number} [limit] The most groups to return. Defaults to 50.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        findDuplicates: async (offset?: number, limit?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/duplicates`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (offset !== undefined) {
+                localVarQueryParameter['offset'] = offset;
+            }
+
+            if (limit !== undefined) {
+                localVarQueryParameter['limit'] = limit;
+            }
+
+
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Undo marking images as not duplicates.
+         * @param {string} id The UUID of the dismissal.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        undoDismissDuplicates: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('undoDismissDuplicates', 'id', id)
+            const localVarPath = `/duplicates/dismissals/{id}`
+                .replace(`{${"id"}}`, encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+    }
+};
+
+/**
+ * DuplicatesApi - functional programming interface
+ * @export
+ */
+export const DuplicatesApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = DuplicatesApiAxiosParamCreator(configuration)
+    return {
+        /**
+         * 
+         * @summary Mark images as not duplicates of each other.
+         * @param {CreateDismissalDto} createDismissalDto The body containing the media item IDs.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async dismissDuplicates(createDismissalDto: CreateDismissalDto, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<DismissalDto>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.dismissDuplicates(createDismissalDto, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DuplicatesApi.dismissDuplicates']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Leaves out trashed images and dismissed groups.
+         * @summary Get groups of images that look the same.
+         * @param {number} [offset] How many groups to skip. Defaults to 0.
+         * @param {number} [limit] The most groups to return. Defaults to 50.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async findDuplicates(offset?: number, limit?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<DuplicateGroupsDto>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.findDuplicates(offset, limit, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DuplicatesApi.findDuplicates']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Undo marking images as not duplicates.
+         * @param {string} id The UUID of the dismissal.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async undoDismissDuplicates(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.undoDismissDuplicates(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DuplicatesApi.undoDismissDuplicates']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+    }
+};
+
+/**
+ * DuplicatesApi - factory interface
+ * @export
+ */
+export const DuplicatesApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = DuplicatesApiFp(configuration)
+    return {
+        /**
+         * 
+         * @summary Mark images as not duplicates of each other.
+         * @param {CreateDismissalDto} createDismissalDto The body containing the media item IDs.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        dismissDuplicates(createDismissalDto: CreateDismissalDto, options?: RawAxiosRequestConfig): AxiosPromise<DismissalDto> {
+            return localVarFp.dismissDuplicates(createDismissalDto, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Leaves out trashed images and dismissed groups.
+         * @summary Get groups of images that look the same.
+         * @param {number} [offset] How many groups to skip. Defaults to 0.
+         * @param {number} [limit] The most groups to return. Defaults to 50.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        findDuplicates(offset?: number, limit?: number, options?: RawAxiosRequestConfig): AxiosPromise<DuplicateGroupsDto> {
+            return localVarFp.findDuplicates(offset, limit, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Undo marking images as not duplicates.
+         * @param {string} id The UUID of the dismissal.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        undoDismissDuplicates(id: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.undoDismissDuplicates(id, options).then((request) => request(axios, basePath));
+        },
+    };
+};
+
+/**
+ * DuplicatesApi - object-oriented interface
+ * @export
+ * @class DuplicatesApi
+ * @extends {BaseAPI}
+ */
+export class DuplicatesApi extends BaseAPI {
+    /**
+     * 
+     * @summary Mark images as not duplicates of each other.
+     * @param {CreateDismissalDto} createDismissalDto The body containing the media item IDs.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof DuplicatesApi
+     */
+    public dismissDuplicates(createDismissalDto: CreateDismissalDto, options?: RawAxiosRequestConfig) {
+        return DuplicatesApiFp(this.configuration).dismissDuplicates(createDismissalDto, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Leaves out trashed images and dismissed groups.
+     * @summary Get groups of images that look the same.
+     * @param {number} [offset] How many groups to skip. Defaults to 0.
+     * @param {number} [limit] The most groups to return. Defaults to 50.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof DuplicatesApi
+     */
+    public findDuplicates(offset?: number, limit?: number, options?: RawAxiosRequestConfig) {
+        return DuplicatesApiFp(this.configuration).findDuplicates(offset, limit, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Undo marking images as not duplicates.
+     * @param {string} id The UUID of the dismissal.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof DuplicatesApi
+     */
+    public undoDismissDuplicates(id: string, options?: RawAxiosRequestConfig) {
+        return DuplicatesApiFp(this.configuration).undoDismissDuplicates(id, options).then((request) => request(this.axios, this.basePath));
     }
 }
 

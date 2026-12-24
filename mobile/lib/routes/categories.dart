@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
+import 'package:isaacs_simple_media_mobile/routes/duplicates.dart';
 import 'package:isaacs_simple_media_mobile/routes/provision.dart';
 import 'package:isaacs_simple_media_mobile/routes/trash.dart';
 import 'package:isaacs_simple_media_mobile/show_shuffle.dart';
@@ -59,6 +60,18 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
       appBar: AppBar(
         title: const Text('Categories'),
         actions: [
+          IconButton(
+            tooltip: 'Duplicates',
+            icon: const Icon(Icons.copy_outlined),
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const DuplicatesRoute(),
+                ),
+              );
+              if (mounted) await _getCategories();
+            },
+          ),
           IconButton(
             tooltip: 'Trash',
             icon: const Icon(Icons.delete_outline),

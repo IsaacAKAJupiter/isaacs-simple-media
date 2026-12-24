@@ -10,6 +10,12 @@ doc/CategoryTagDto.md
 doc/CategoryTagsApi.md
 doc/CreateCategoryDto.md
 doc/CreateCategoryTagDto.md
+doc/CreateDismissalDto.md
+doc/DismissalDto.md
+doc/DuplicateGroupDto.md
+doc/DuplicateGroupsDto.md
+doc/DuplicateImageDto.md
+doc/DuplicatesApi.md
 doc/JobsApi.md
 doc/MediaItemApi.md
 doc/MediaItemDto.md
@@ -20,6 +26,7 @@ lib/src/api.dart
 lib/src/api/app_api.dart
 lib/src/api/categories_api.dart
 lib/src/api/category_tags_api.dart
+lib/src/api/duplicates_api.dart
 lib/src/api/jobs_api.dart
 lib/src/api/media_item_api.dart
 lib/src/api/static_assets_api.dart
@@ -37,6 +44,11 @@ lib/src/model/category_tag_dto.dart
 lib/src/model/create_category_dto.dart
 lib/src/model/create_category_tag_dto.dart
 lib/src/model/date.dart
+lib/src/model/create_dismissal_dto.dart
+lib/src/model/dismissal_dto.dart
+lib/src/model/duplicate_group_dto.dart
+lib/src/model/duplicate_groups_dto.dart
+lib/src/model/duplicate_image_dto.dart
 lib/src/model/media_item_dto.dart
 lib/src/model/patch_category_dto.dart
 lib/src/serializers.dart

@@ -8,6 +8,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { CategoryModule } from './category/category.module';
 import { dataSourceOptions } from './data-source';
+import { DuplicatesModule } from './duplicates/duplicates.module';
 import { FileWatcherModule } from './file-watcher/file-watcher.module';
 import { JobsModule } from './jobs/jobs.module';
 import { MediaItemModule } from './media-item/media-item.module';
@@ -54,6 +55,7 @@ const envSchema = joi.object({
         FileWatcherModule,
         JobsModule,
         CategoryTagModule,
+        DuplicatesModule,
     ],
     controllers: [AppController],
     providers: [AppService],

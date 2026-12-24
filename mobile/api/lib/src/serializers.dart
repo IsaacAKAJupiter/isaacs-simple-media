@@ -20,6 +20,11 @@ import 'package:openapi/src/model/category_dto.dart';
 import 'package:openapi/src/model/category_tag_dto.dart';
 import 'package:openapi/src/model/create_category_dto.dart';
 import 'package:openapi/src/model/create_category_tag_dto.dart';
+import 'package:openapi/src/model/create_dismissal_dto.dart';
+import 'package:openapi/src/model/dismissal_dto.dart';
+import 'package:openapi/src/model/duplicate_group_dto.dart';
+import 'package:openapi/src/model/duplicate_groups_dto.dart';
+import 'package:openapi/src/model/duplicate_image_dto.dart';
 import 'package:openapi/src/model/media_item_dto.dart';
 import 'package:openapi/src/model/patch_category_dto.dart';
 
@@ -32,6 +37,11 @@ part 'serializers.g.dart';
   CategoryTagDto,
   CreateCategoryDto,
   CreateCategoryTagDto,
+  CreateDismissalDto,
+  DismissalDto,
+  DuplicateGroupDto,
+  DuplicateGroupsDto,
+  DuplicateImageDto,
   MediaItemDto,
   PatchCategoryDto,
 ])
@@ -47,6 +57,18 @@ Serializers serializers = (_$serializers.toBuilder()
       ..addBuilderFactory(
         const FullType(BuiltList, [FullType(CategoryTagDto)]),
         () => ListBuilder<CategoryTagDto>(),
+      )
+      ..addBuilderFactory(
+        const FullType(BuiltList, [FullType(DuplicateGroupDto)]),
+        () => ListBuilder<DuplicateGroupDto>(),
+      )
+      ..addBuilderFactory(
+        const FullType(BuiltList, [FullType(DuplicateImageDto)]),
+        () => ListBuilder<DuplicateImageDto>(),
+      )
+      ..addBuilderFactory(
+        const FullType(BuiltList, [FullType(String)]),
+        () => ListBuilder<String>(),
       )
       ..add(const OneOfSerializer())
       ..add(const AnyOfSerializer())
