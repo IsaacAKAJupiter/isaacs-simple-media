@@ -1,0 +1,121 @@
+<ng-template #chip let-name="name" let-choice="choice">
+  <span
+    class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm border"
+    [class]="
+      choice === 'include'
+        ? 'bg-green-700 border-green-500'
+        : choice === 'exclude'
+          ? 'bg-red-800 border-red-500 line-through'
+          : 'bg-gray-700 border-gray-600'
+    "
+  >
+    @if (choice) {
+      <span aria-hidden="true" class="font-bold">{{ choice === 'include' ? '+' : '−' }}</span>
+    }
+    {{ name }}
+    <span class="sr-only">{{
+      choice === 'include' ? '(included)' : choice === 'exclude' ? '(left out)' : ''
+    }}</span>
+  </span>
+</ng-template>
+
+<dialog
+  #dialog
+  aria-labelledby="shuffleSettingsTitle"
+  class="fixed inset-0 size-auto max-h-none max-w-none overflow-y-auto bg-transparent backdrop:bg-white/50"
+>
+  <div class="min-h-full w-full flex flex-col items-center justify-center">
+    <div class="m-4 p-4 bg-secondary rounded-lg text-white w-full max-w-lg">
+      <h3 id="shuffleSettingsTitle" class="text-lg font-semibold mb-4">Shuffle Settings</h3>
+
+      <div class="grid sm:grid-cols-2 gap-4 mb-4">
+        <fieldset>
+          <legend class="font-semibold mb-1">Order</legend>
+          @for (option of orders; track option.value) {
+            <label class="flex gap-2 items-center cursor-pointer">
+              <input
+                type="radio"
+                name="shuffleOrder"
+                [checked]="order() === option.value"
+                (change)="order.set(option.value)"
+              />
+              {{ option.label }}
+            </label>
+          }
+        </fieldset>
+        <fieldset>
+          <legend class="font-semibold mb-1">Media</legend>
+          @for (option of mediaOptions; track option.value) {
+            <label class="flex gap-2 items-center cursor-pointer">
+              <input
+                type="radio"
+                name="shuffleMedia"
+                [checked]="media() === option.value"
+                (change)="media.set(option.value)"
+              />
+              {{ option.label }}
+            </label>
+          }
+        </fieldset>
+      </div>
+
+      <p class="text-sm text-gray-300 mb-2">
+        Click once to include, twice to leave out. With nothing included, everything that isn't left
+        out is shuffled.
+      </p>
+
+      @if (tags().length > 0) {
+        <h4 class="font-semibold mb-1">Tags</h4>
+        <div class="flex flex-wrap gap-2 mb-4">
+          @for (tag of tags(); track tag.id) {
+            <button type="button" class="cursor-pointer" (click)="cycleTag(tag.id)">
+              <ng-container
+                [ngTemplateOutlet]="chip"
+                [ngTemplateOutletContext]="{ name: tag.name, choice: tagChoices().get(tag.id) }"
+              />
+            </button>
+          }
+        </div>
+      }
+
+      <h4 class="font-semibold mb-1">Categories</h4>
+      <div class="flex flex-wrap gap-2 mb-4 max-h-60 overflow-y-auto">
+        @for (category of categoryOptions(); track category.id) {
+          <button type="button" class="cursor-pointer" (click)="cycleCategory(category.id)">
+            <ng-container
+              [ngTemplateOutlet]="chip"
+              [ngTemplateOutletContext]="{
+                name: category.name,
+                choice: categoryChoices().get(category.id),
+              }"
+            />
+          </button>
+        }
+      </div>
+
+      <div class="flex gap-2 items-center justify-end">
+        <button
+          type="button"
+          (click)="reset()"
+          class="cursor-pointer font-bold py-2 px-4 mr-auto hover:underline"
+        >
+          Reset
+        </button>
+        <button
+          type="button"
+          (click)="dialog.close()"
+          class="cursor-pointer bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          (click)="save()"
+          class="cursor-pointer bg-primary hover:bg-primary-200 text-white font-bold py-2 px-4 rounded"
+        >
+          Save
+        </button>
+      </div>
+    </div>
+  </div>
+</dialog>

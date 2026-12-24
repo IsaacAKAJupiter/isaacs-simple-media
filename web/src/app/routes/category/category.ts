@@ -26,6 +26,7 @@ import {
 import { FileUpload } from '../../components/file-upload/file-upload';
 import { MediaViewer } from '../../components/media-viewer/media-viewer';
 import { ConfigService } from '../../services/config';
+import { ShuffleService } from '../../services/shuffle';
 import { UploadService } from '../../services/upload';
 
 @Component({
@@ -40,6 +41,7 @@ export class Category implements OnDestroy {
   private readonly router = inject(Router);
   private readonly configService = inject(ConfigService);
   private readonly uploadService = inject(UploadService);
+  private readonly shuffleService = inject(ShuffleService);
 
   private masonryLib?: typeof Masonry;
   private imagesOnlyLib?: typeof ImagesLoaded;
@@ -48,7 +50,9 @@ export class Category implements OnDestroy {
   readonly category = signal<CategoryDto | null>(null);
   readonly shouldAddToViews = signal<boolean>(false);
   readonly mediaItems = signal<MediaItemDto[] | null>(null);
-  readonly selectedMediaItem = signal<MediaItemDto | null>(null);
+  readonly viewer = signal<{ items: MediaItemDto[]; index: number; countViews: boolean } | null>(
+    null,
+  );
   readonly checkedMediaItems = signal<Set<string>>(new Set());
   readonly otherCategories = signal<CategoryDto[]>([]);
   readonly otherCategorySelected = signal<string | null>(null);
@@ -292,8 +296,21 @@ export class Category implements OnDestroy {
   }
 
   selectMedia(item: MediaItemDto) {
-    this.selectedMediaItem.set(item);
+    const items = this.mediaItems() ?? [];
+    this.viewer.set({ items, index: items.indexOf(item), countViews: true });
+    this.addView(item);
+  }
 
+  async shuffle() {
+    try {
+      const items = await this.shuffleService.shuffleCategory(this.categoryID());
+      if (items.length > 0) this.viewer.set({ items, index: 0, countViews: false });
+    } catch {
+      alert('Failed shuffling.');
+    }
+  }
+
+  addView(item: MediaItemDto) {
     if (this.shouldAddToViews() && this.mediaItemApi) {
       this.mediaItemApi.incrementViews(item.id);
       item.views++;

@@ -17,12 +17,19 @@ import { pipeline } from 'node:stream/promises';
 import { Category } from 'src/category/entities/category.entity';
 import { hideRecycled } from 'src/category/hide-recycled';
 import { JobsService } from 'src/jobs/jobs.service';
-import { IsNull, Not, Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
 import { MediaItem } from './entities/media-item.entity';
 import {
     InjectThumbnailQueue,
     InjectTranscodeQueue,
 } from './inject-queue.decorator';
+import {
+    favouredShuffle,
+    ShuffleMedia,
+    ShuffleOptions,
+    ShuffleOrder,
+    UNCATEGORISED,
+} from './shuffle';
 
 @Injectable()
 export class MediaItemService implements OnApplicationBootstrap {
@@ -69,6 +76,60 @@ export class MediaItemService implements OnApplicationBootstrap {
         });
         for (const item of items) item.categories.forEach(hideRecycled);
         return items;
+    }
+
+    /**
+     * Returns media in a random order. Media has to be in any of the included
+     * categories or tags, if there are some, and in none of the excluded ones.
+     */
+    async shuffle(options: ShuffleOptions = {}): Promise<MediaItem[]> {
+        const include = await this.categoryIDs(
+            options.includeCategories,
+            options.includeTags,
+        );
+        const exclude = await this.categoryIDs(
+            options.excludeCategories,
+            options.excludeTags,
+        );
+        const hasInclude =
+            !!options.includeCategories?.length ||
+            !!options.includeTags?.length;
+
+        const items = (await this.findAll()).filter((item) => {
+            const isVideo = item.mediaType.startsWith('video/');
+            if (options.media === ShuffleMedia.Images && isVideo) return false;
+            if (options.media === ShuffleMedia.Videos && !isVideo) return false;
+
+            const ids = item.categories.map((c) => c.id);
+            if (ids.length === 0) ids.push(UNCATEGORISED);
+            if (ids.some((id) => exclude.has(id))) return false;
+            return !hasInclude || ids.some((id) => include.has(id));
+        });
+
+        return favouredShuffle(items, (item) => {
+            switch (options.order) {
+                case ShuffleOrder.Newest:
+                    return item.createdAt.getTime();
+                case ShuffleOrder.LeastViewed:
+                    return -item.views;
+                case ShuffleOrder.MostViewed:
+                    return item.views;
+                default:
+                    return 0;
+            }
+        });
+    }
+
+    /** The given category IDs plus those of all categories with the tags. */
+    private async categoryIDs(categoryIDs: string[] = [], tags: number[] = []) {
+        const tagged =
+            tags.length > 0
+                ? await this.categoryRepository.find({
+                      select: { id: true },
+                      where: { tags: { id: In(tags) } },
+                  })
+                : [];
+        return new Set([...categoryIDs, ...tagged.map((c) => c.id)]);
     }
 
     async recycledMediaItems(): Promise<MediaItem[]> {

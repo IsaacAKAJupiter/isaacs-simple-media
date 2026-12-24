@@ -9,9 +9,12 @@ import {
     InternalServerErrorException,
     NotFoundException,
     Param,
+    ParseArrayPipe,
+    ParseEnumPipe,
     ParseUUIDPipe,
     Patch,
     Post,
+    Query,
     UnsupportedMediaTypeException,
     UploadedFile,
     UseInterceptors,
@@ -27,11 +30,16 @@ import {
     ApiOkResponse,
     ApiOperation,
     ApiParam,
+    ApiQuery,
     ApiUnsupportedMediaTypeResponse,
 } from '@nestjs/swagger';
 import { AddOrRemoveSingleCategoryDto } from './dto/add-single-to-category.dto';
 import { MediaItemDto } from './dto/media-item.dto';
 import { MediaItemService } from './media-item.service';
+import { ShuffleMedia, ShuffleOrder } from './shuffle';
+
+const StringListPipe = new ParseArrayPipe({ items: String, optional: true });
+const NumberListPipe = new ParseArrayPipe({ items: Number, optional: true });
 
 @Controller('media-item')
 export class MediaItemController {
@@ -72,6 +80,71 @@ export class MediaItemController {
     })
     recycledMediaItems() {
         return this.mediaService.recycledMediaItems();
+    }
+
+    @Get('shuffle')
+    @ApiOperation({ summary: 'Get media items in a random order.' })
+    @ApiQuery({
+        name: 'order',
+        required: false,
+        enum: ShuffleOrder,
+        description: 'What to favour. Defaults to random.',
+    })
+    @ApiQuery({
+        name: 'media',
+        required: false,
+        enum: ShuffleMedia,
+        description: 'Only return this kind of media.',
+    })
+    @ApiQuery({
+        name: 'includeCategories',
+        required: false,
+        type: String,
+        description: 'Comma-separated category IDs, or uncategorised.',
+    })
+    @ApiQuery({
+        name: 'excludeCategories',
+        required: false,
+        type: String,
+        description: 'Comma-separated category IDs, or uncategorised.',
+    })
+    @ApiQuery({
+        name: 'includeTags',
+        required: false,
+        type: String,
+        description: 'Comma-separated category tag IDs.',
+    })
+    @ApiQuery({
+        name: 'excludeTags',
+        required: false,
+        type: String,
+        description: 'Comma-separated category tag IDs.',
+    })
+    @ApiOkResponse({
+        description: 'A shuffled list of media items.',
+        type: [MediaItemDto],
+    })
+    @ApiBadRequestResponse({ description: 'Bad Request.' })
+    shuffleMediaItems(
+        @Query('order', new ParseEnumPipe(ShuffleOrder, { optional: true }))
+        order?: ShuffleOrder,
+        @Query('media', new ParseEnumPipe(ShuffleMedia, { optional: true }))
+        media?: ShuffleMedia,
+        @Query('includeCategories', StringListPipe)
+        includeCategories?: string[],
+        @Query('excludeCategories', StringListPipe)
+        excludeCategories?: string[],
+        @Query('includeTags', NumberListPipe) includeTags?: number[],
+        @Query('excludeTags', NumberListPipe) excludeTags?: number[],
+    ) {
+        return this.mediaService.shuffle({
+            order,
+            media,
+            includeCategories,
+            excludeCategories,
+            includeTags,
+            excludeTags,
+        });
     }
 
     @Post('upload')

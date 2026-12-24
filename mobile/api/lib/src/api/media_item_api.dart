@@ -238,6 +238,101 @@ class MediaItemApi {
     );
   }
 
+  /// Get media items in a random order.
+  /// 
+  ///
+  /// Parameters:
+  /// * [order] - What to favour. Defaults to random.
+  /// * [media] - Only return this kind of media.
+  /// * [includeCategories] - Comma-separated category IDs, or uncategorised.
+  /// * [excludeCategories] - Comma-separated category IDs, or uncategorised.
+  /// * [includeTags] - Comma-separated category tag IDs.
+  /// * [excludeTags] - Comma-separated category tag IDs.
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [BuiltList<MediaItemDto>] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<BuiltList<MediaItemDto>>> shuffleMediaItems({ 
+    String? order,
+    String? media,
+    String? includeCategories,
+    String? excludeCategories,
+    String? includeTags,
+    String? excludeTags,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/media-item/shuffle';
+    final _options = Options(
+      method: r'GET',
+      headers: <String, dynamic>{
+        ...?headers,
+      },
+      extra: <String, dynamic>{
+        'secure': <Map<String, String>>[],
+        ...?extra,
+      },
+      validateStatus: validateStatus,
+    );
+
+    final _queryParameters = <String, dynamic>{
+      if (order != null) r'order': encodeQueryParameter(_serializers, order, const FullType(String)),
+      if (media != null) r'media': encodeQueryParameter(_serializers, media, const FullType(String)),
+      if (includeCategories != null) r'includeCategories': encodeQueryParameter(_serializers, includeCategories, const FullType(String)),
+      if (excludeCategories != null) r'excludeCategories': encodeQueryParameter(_serializers, excludeCategories, const FullType(String)),
+      if (includeTags != null) r'includeTags': encodeQueryParameter(_serializers, includeTags, const FullType(String)),
+      if (excludeTags != null) r'excludeTags': encodeQueryParameter(_serializers, excludeTags, const FullType(String)),
+    };
+
+    final _response = await _dio.request<Object>(
+      _path,
+      options: _options,
+      queryParameters: _queryParameters,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    BuiltList<MediaItemDto>? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null ? null : _serializers.deserialize(
+        rawResponse,
+        specifiedType: const FullType(BuiltList, [FullType(MediaItemDto)]),
+      ) as BuiltList<MediaItemDto>;
+
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<BuiltList<MediaItemDto>>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
   /// Retrieve a media item by ID
   /// 
   ///

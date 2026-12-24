@@ -1575,6 +1575,66 @@ export const MediaItemApiAxiosParamCreator = function (configuration?: Configura
         },
         /**
          * 
+         * @summary Get media items in a random order.
+         * @param {ShuffleMediaItemsOrderEnum} [order] What to favour. Defaults to random.
+         * @param {ShuffleMediaItemsMediaEnum} [media] Only return this kind of media.
+         * @param {string} [includeCategories] Comma-separated category IDs, or uncategorised.
+         * @param {string} [excludeCategories] Comma-separated category IDs, or uncategorised.
+         * @param {string} [includeTags] Comma-separated category tag IDs.
+         * @param {string} [excludeTags] Comma-separated category tag IDs.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        shuffleMediaItems: async (order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/media-item/shuffle`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (order !== undefined) {
+                localVarQueryParameter['order'] = order;
+            }
+
+            if (media !== undefined) {
+                localVarQueryParameter['media'] = media;
+            }
+
+            if (includeCategories !== undefined) {
+                localVarQueryParameter['includeCategories'] = includeCategories;
+            }
+
+            if (excludeCategories !== undefined) {
+                localVarQueryParameter['excludeCategories'] = excludeCategories;
+            }
+
+            if (includeTags !== undefined) {
+                localVarQueryParameter['includeTags'] = includeTags;
+            }
+
+            if (excludeTags !== undefined) {
+                localVarQueryParameter['excludeTags'] = excludeTags;
+            }
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
          * @summary Retrieve a media item by ID
          * @param {string} id The ID of the media item to retrieve
          * @param {*} [options] Override http request option.
@@ -1906,6 +1966,24 @@ export const MediaItemApiFp = function(configuration?: Configuration) {
         },
         /**
          * 
+         * @summary Get media items in a random order.
+         * @param {ShuffleMediaItemsOrderEnum} [order] What to favour. Defaults to random.
+         * @param {ShuffleMediaItemsMediaEnum} [media] Only return this kind of media.
+         * @param {string} [includeCategories] Comma-separated category IDs, or uncategorised.
+         * @param {string} [excludeCategories] Comma-separated category IDs, or uncategorised.
+         * @param {string} [includeTags] Comma-separated category tag IDs.
+         * @param {string} [excludeTags] Comma-separated category tag IDs.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async shuffleMediaItems(order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<MediaItemDto>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.shuffleMediaItems(order, media, includeCategories, excludeCategories, includeTags, excludeTags, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MediaItemApi.shuffleMediaItems']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
          * @summary Retrieve a media item by ID
          * @param {string} id The ID of the media item to retrieve
          * @param {*} [options] Override http request option.
@@ -2050,6 +2128,21 @@ export const MediaItemApiFactory = function (configuration?: Configuration, base
         },
         /**
          * 
+         * @summary Get media items in a random order.
+         * @param {ShuffleMediaItemsOrderEnum} [order] What to favour. Defaults to random.
+         * @param {ShuffleMediaItemsMediaEnum} [media] Only return this kind of media.
+         * @param {string} [includeCategories] Comma-separated category IDs, or uncategorised.
+         * @param {string} [excludeCategories] Comma-separated category IDs, or uncategorised.
+         * @param {string} [includeTags] Comma-separated category tag IDs.
+         * @param {string} [excludeTags] Comma-separated category tag IDs.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        shuffleMediaItems(order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, options?: RawAxiosRequestConfig): AxiosPromise<Array<MediaItemDto>> {
+            return localVarFp.shuffleMediaItems(order, media, includeCategories, excludeCategories, includeTags, excludeTags, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
          * @summary Retrieve a media item by ID
          * @param {string} id The ID of the media item to retrieve
          * @param {*} [options] Override http request option.
@@ -2172,6 +2265,23 @@ export class MediaItemApi extends BaseAPI {
      */
     public findAllMediaItems(options?: RawAxiosRequestConfig) {
         return MediaItemApiFp(this.configuration).findAllMediaItems(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Get media items in a random order.
+     * @param {ShuffleMediaItemsOrderEnum} [order] What to favour. Defaults to random.
+     * @param {ShuffleMediaItemsMediaEnum} [media] Only return this kind of media.
+     * @param {string} [includeCategories] Comma-separated category IDs, or uncategorised.
+     * @param {string} [excludeCategories] Comma-separated category IDs, or uncategorised.
+     * @param {string} [includeTags] Comma-separated category tag IDs.
+     * @param {string} [excludeTags] Comma-separated category tag IDs.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof MediaItemApi
+     */
+    public shuffleMediaItems(order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, options?: RawAxiosRequestConfig) {
+        return MediaItemApiFp(this.configuration).shuffleMediaItems(order, media, includeCategories, excludeCategories, includeTags, excludeTags, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -2516,6 +2626,23 @@ export class StaticAssetsApi extends BaseAPI {
         return StaticAssetsApiFp(this.configuration).getStaticThumbnail(id, options).then((request) => request(this.axios, this.basePath));
     }
 }
-
+/**
+ * @export
+ */
+export const ShuffleMediaItemsOrderEnum = {
+    Random: 'random',
+    Newest: 'newest',
+    LeastViewed: 'least-viewed',
+    MostViewed: 'most-viewed'
+} as const;
+export type ShuffleMediaItemsOrderEnum = typeof ShuffleMediaItemsOrderEnum[keyof typeof ShuffleMediaItemsOrderEnum];
+/**
+ * @export
+ */
+export const ShuffleMediaItemsMediaEnum = {
+    Images: 'images',
+    Videos: 'videos'
+} as const;
+export type ShuffleMediaItemsMediaEnum = typeof ShuffleMediaItemsMediaEnum[keyof typeof ShuffleMediaItemsMediaEnum];
 
 

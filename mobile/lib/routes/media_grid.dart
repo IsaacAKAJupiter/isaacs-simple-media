@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
 import 'package:isaacs_simple_media_mobile/routes/media_viewer.dart';
+import 'package:isaacs_simple_media_mobile/show_shuffle.dart';
+import 'package:isaacs_simple_media_mobile/shuffle_settings.dart';
 import 'package:isaacs_simple_media_mobile/widgets/media_grid_item.dart';
 import 'package:openapi/openapi.dart';
 
@@ -38,7 +40,11 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
       appBar: AppBar(
         title: Text(widget.title),
         actions: [
-          IconButton(icon: const Icon(Icons.shuffle), onPressed: _shuffle),
+          IconButton(
+            tooltip: 'Shuffle',
+            icon: const Icon(Icons.shuffle),
+            onPressed: _shuffle,
+          ),
         ],
       ),
       body: FutureBuilder<List<MediaItemDto>>(
@@ -101,29 +107,16 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
     );
   }
 
-  void _shuffle() async {
-    final items = _withoutTrashed(await futureMediaItems);
-    if (items.isEmpty || !mounted) return;
-    final shuffledItems = items..shuffle();
-
-    showGeneralDialog(
-      context: context,
-      barrierDismissible: false,
-      fullscreenDialog: true,
-      pageBuilder: (_, _, _) {
-        return MediaViewerRoute(
-          mediaItems: shuffledItems,
-          initialIndex: 0,
-          ignoreIncrementViews: true,
-          showCategoryInfo: true,
-          onTrashed: _onTrashed,
-          onRestored: _onRestored,
-        );
+  Future<void> _shuffle() {
+    return showShuffle(
+      context,
+      () async {
+        final settings = await ShuffleSettings.load();
+        return settings.shuffleCategory(widget.categoryID);
       },
-      transitionBuilder: (ctx, a1, a2, child) {
-        return FadeTransition(opacity: a1, child: child);
-      },
-      transitionDuration: const Duration(milliseconds: 200),
+      emptyMessage: 'No media items to shuffle.',
+      onTrashed: _onTrashed,
+      onRestored: _onRestored,
     );
   }
 

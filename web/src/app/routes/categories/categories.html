@@ -331,6 +331,40 @@
       />
     </div>
 
+    <div class="mb-4 flex flex-wrap gap-2 items-center">
+      <button
+        (click)="shuffleAll()"
+        [disabled]="shuffling()"
+        class="cursor-pointer bg-primary hover:bg-primary-200 text-white font-bold py-2 px-4 rounded disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        Shuffle All
+      </button>
+      <button
+        (click)="shuffleSettings.open()"
+        aria-label="Shuffle settings"
+        title="Shuffle settings"
+        class="cursor-pointer text-primary hover:text-primary-200 p-2"
+      >
+        <!-- Tabler icon: adjustments-horizontal -->
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+          class="h-6 w-6"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 6l8 0M16 6l4 0M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 12l2 0M10 12l10 0M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 18l11 0M19 18l1 0"
+          />
+        </svg>
+      </button>
+      <p class="text-sm text-gray-300">{{ shuffleSummary() }}</p>
+    </div>
+
     @if (categories(); as categories) {
       <ul class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         <li class="bg-gray-800 rounded-lg shadow-lg overflow-hidden">
@@ -483,3 +517,17 @@
     }
   </div>
 </div>
+
+<app-shuffle-settings
+  #shuffleSettings
+  [categories]="categories() ?? []"
+  [tags]="categoryTags() ?? []"
+></app-shuffle-settings>
+
+@if (shuffled(); as items) {
+  <app-media-viewer
+    [items]="items"
+    [showCategories]="true"
+    (close)="shuffled.set(null)"
+  ></app-media-viewer>
+}

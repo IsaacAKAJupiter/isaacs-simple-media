@@ -15,14 +15,18 @@ import {
   CategoryDto,
   CategoryTagDto,
   CategoryTagsApi,
+  MediaItemDto,
   RemoveMediaEnum,
 } from '../../../../typescript-axios';
 import { IsmSwitch } from '../../components/ism-switch/ism-switch';
+import { MediaViewer } from '../../components/media-viewer/media-viewer';
+import { ShuffleSettings } from '../../components/shuffle-settings/shuffle-settings';
 import { ConfigService } from '../../services/config';
+import { ShuffleService } from '../../services/shuffle';
 
 @Component({
   selector: 'app-categories',
-  imports: [FormsModule, RouterLink, IsmSwitch],
+  imports: [FormsModule, RouterLink, IsmSwitch, MediaViewer, ShuffleSettings],
   templateUrl: './categories.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './categories.css',
@@ -30,6 +34,7 @@ import { ConfigService } from '../../services/config';
 export class Categories {
   private readonly router = inject(Router);
   private readonly configService = inject(ConfigService);
+  private readonly shuffleService = inject(ShuffleService);
 
   readonly categories = signal<CategoryDto[] | null>(null);
   readonly newCategoryName = signal<string>('');
@@ -41,6 +46,9 @@ export class Categories {
   readonly shouldAddToViews = signal<boolean>(true);
   readonly selectedCategoryTags = signal<number[]>([]);
   readonly filter = signal<string>('');
+  readonly shuffled = signal<MediaItemDto[] | null>(null);
+  readonly shuffling = signal<boolean>(false);
+  readonly shuffleSummary = this.shuffleService.summary;
   readonly deletingCategory = signal<CategoryDto | null>(null);
   readonly deleteMediaAction = signal<RemoveMediaEnum>('keep');
   readonly deleteMoveTo = signal<string>('');
@@ -184,6 +192,22 @@ export class Categories {
     this.categories.update((c) => (c || []).filter((sc) => sc.id !== category.id));
     // The other categories list their media, which may have just changed.
     await this.loadCategories();
+  }
+
+  async shuffleAll() {
+    this.shuffling.set(true);
+    try {
+      const items = await this.shuffleService.shuffleAll();
+      if (items.length > 0) {
+        this.shuffled.set(items);
+      } else {
+        alert('No media matches your shuffle settings.');
+      }
+    } catch {
+      alert('Failed shuffling.');
+    } finally {
+      this.shuffling.set(false);
+    }
   }
 
   async loadCategoryTags() {

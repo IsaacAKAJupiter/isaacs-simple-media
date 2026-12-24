@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
-import 'package:isaacs_simple_media_mobile/routes/media_viewer.dart';
 import 'package:isaacs_simple_media_mobile/routes/provision.dart';
 import 'package:isaacs_simple_media_mobile/routes/trash.dart';
+import 'package:isaacs_simple_media_mobile/show_shuffle.dart';
+import 'package:isaacs_simple_media_mobile/shuffle_settings.dart';
 import 'package:isaacs_simple_media_mobile/widgets/category_card.dart';
 import 'package:isaacs_simple_media_mobile/widgets/delete_category_dialog.dart';
+import 'package:isaacs_simple_media_mobile/widgets/shuffle_settings_sheet.dart';
 import 'package:isaacs_simple_media_mobile/widgets/trash_all_dialog.dart';
 import 'package:openapi/openapi.dart';
 
@@ -21,10 +23,10 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
   List<CategoryDto> filteredCategories = [];
   List<num> selectedCategoryTags = [];
   String filter = '';
+  ShuffleSettings shuffleSettings = const ShuffleSettings();
 
   final categoriesApi = CategoriesApi(ApiConfig.dio(), standardSerializers);
   final categoryTagsApi = CategoryTagsApi(ApiConfig.dio(), standardSerializers);
-  final mediaItemApi = MediaItemApi(ApiConfig.dio(), standardSerializers);
 
   @override
   void initState() {
@@ -35,6 +37,7 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
     } else {
       _getCategories();
       _getCategoryTags();
+      _loadShuffleSettings();
     }
   }
 
@@ -135,15 +138,33 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
   }
 
   Padding buildShuffleAllButton() {
+    final summary = shuffleSettings.summary;
+
     return Padding(
       padding: const EdgeInsets.all(8.0),
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Theme.of(context).colorScheme.primary,
-          foregroundColor: Theme.of(context).colorScheme.onPrimary,
-        ),
-        onPressed: _shuffleAll,
-        child: const Text('Shuffle All'),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                  ),
+                  onPressed: _shuffleAll,
+                  child: const Text('Shuffle All'),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Shuffle settings',
+                icon: const Icon(Icons.tune),
+                onPressed: _changeShuffleSettings,
+              ),
+            ],
+          ),
+          if (summary.isNotEmpty) Text(summary),
+        ],
       ),
     );
   }
@@ -242,51 +263,34 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
     setState(() {});
   }
 
-  Future<void> _shuffleAll() async {
-    showDialog(
+  Future<void> _loadShuffleSettings() async {
+    final settings = await ShuffleSettings.load();
+    if (mounted) setState(() => shuffleSettings = settings);
+  }
+
+  Future<void> _changeShuffleSettings() async {
+    final settings = await showModalBottomSheet<ShuffleSettings>(
       context: context,
-      barrierDismissible: false,
-      builder: (context) => const Center(child: CircularProgressIndicator()),
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (context) => ShuffleSettingsSheet(
+        settings: shuffleSettings,
+        categories: categories ?? [],
+        tags: categoryTags ?? [],
+      ),
     );
+    if (settings == null) return;
 
-    try {
-      final response = await mediaItemApi.findAllMediaItems();
-      final items = response.data?.toList() ?? [];
+    await settings.save();
+    if (mounted) setState(() => shuffleSettings = settings);
+  }
 
-      if (items.isEmpty) {
-        if (mounted) Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No media items to shuffle')),
-        );
-        return;
-      }
-
-      items.shuffle();
-
-      if (mounted) {
-        Navigator.of(context).pop();
-        showGeneralDialog(
-          context: context,
-          barrierDismissible: false,
-          fullscreenDialog: true,
-          pageBuilder: (_, _, _) {
-            return MediaViewerRoute(
-              mediaItems: items,
-              initialIndex: 0,
-              ignoreIncrementViews: true,
-              showCategoryInfo: true,
-            );
-          },
-          transitionBuilder: (ctx, a1, a2, child) {
-            return FadeTransition(opacity: a1, child: child);
-          },
-          transitionDuration: const Duration(milliseconds: 200),
-        );
-      }
-    } catch (e) {
-      if (mounted) Navigator.of(context).pop();
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Error fetching media: $e')));
-    }
+  Future<void> _shuffleAll() {
+    return showShuffle(
+      context,
+      shuffleSettings.shuffleAll,
+      emptyMessage: 'No media matches your shuffle settings.',
+    );
   }
 }

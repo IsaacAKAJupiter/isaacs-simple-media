@@ -61,13 +61,23 @@
     <h2 class="text-2xl font-bold">
       {{ category ? 'Category: ' + (category.name || 'Loading...') : 'Uncategorised Media' }}
     </h2>
-    @if (category && this.mediaItems()?.length) {
-      <button
-        (click)="openTrashAll()"
-        class="cursor-pointer bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded"
-      >
-        Trash All
-      </button>
+    @if (this.mediaItems()?.length) {
+      <div class="flex gap-2">
+        <button
+          (click)="shuffle()"
+          class="cursor-pointer bg-primary hover:bg-primary-200 text-white font-bold py-2 px-4 rounded"
+        >
+          Shuffle
+        </button>
+        @if (category) {
+          <button
+            (click)="openTrashAll()"
+            class="cursor-pointer bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded"
+          >
+            Trash All
+          </button>
+        }
+      </div>
     }
   </div>
 
@@ -269,9 +279,11 @@
   }
 </div>
 
-@if (selectedMediaItem(); as selectedMediaItem) {
+@if (viewer(); as viewer) {
   <app-media-viewer
-    [mediaItem]="selectedMediaItem"
-    (close)="this.selectedMediaItem.set(null)"
+    [items]="viewer.items"
+    [startIndex]="viewer.index"
+    (moved)="viewer.countViews && addView($event)"
+    (close)="this.viewer.set(null)"
   ></app-media-viewer>
 }

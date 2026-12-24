@@ -17,7 +17,7 @@ export class Trash {
   readonly loadFailed = signal(false);
   readonly working = signal(false);
   readonly checkedIDs = signal<ReadonlySet<string>>(new Set());
-  readonly viewedItem = signal<MediaItemDto | null>(null);
+  readonly viewer = signal<{ items: MediaItemDto[]; index: number } | null>(null);
 
   private mediaItemApi?: MediaItemApi;
 

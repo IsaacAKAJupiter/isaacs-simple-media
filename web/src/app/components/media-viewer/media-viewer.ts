@@ -6,54 +6,67 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   OnDestroy,
   OnInit,
   output,
   PLATFORM_ID,
-  signal,
   viewChild,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import HLS from 'hls.js';
 import { MediaItemDto } from '../../../../typescript-axios';
 import { ConfigService } from '../../services/config';
 
+/** Shows a list of media one at a time, with buttons and arrow keys to move. */
 @Component({
   selector: 'app-media-viewer',
   imports: [],
   templateUrl: './media-viewer.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './media-viewer.css',
+  host: { '(document:keydown)': 'onKeydown($event)' },
 })
 export class MediaViewer implements OnInit, OnDestroy {
   private readonly configService = inject(ConfigService);
   private readonly platformID = inject(PLATFORM_ID);
 
-  private player = signal<HLS | null>(null);
+  readonly items = input.required<MediaItemDto[]>();
+  readonly startIndex = input(0);
+  readonly showCategories = input(false);
 
-  readonly isImage = computed(() => this.mediaItem().mediaType.startsWith('image/'));
-  readonly isVideo = computed(() => this.mediaItem().mediaType.startsWith('video/'));
+  /** Emits the item after moving to another one. */
+  readonly moved = output<MediaItemDto>();
+  readonly close = output<void>();
+
+  readonly index = linkedSignal(() => this.startIndex());
+  readonly mediaItem = computed<MediaItemDto | undefined>(() => this.items()[this.index()]);
+  readonly isImage = computed(() => !!this.mediaItem()?.mediaType.startsWith('image/'));
+  readonly isVideo = computed(() => !!this.mediaItem()?.mediaType.startsWith('video/'));
   readonly mediaURL = computed(() => {
     const mediaItem = this.mediaItem();
-    return `${this.configService.getBaseURL()}/static/${mediaItem.id}.${mediaItem.extension}`;
+    return `${this.configService.getBaseURL()}/static/${mediaItem?.id}.${mediaItem?.extension}`;
   });
-  readonly hlsURL = computed(() => {
-    const mediaItem = this.mediaItem();
-    return `${this.configService.getBaseURL()}/static/hls/${mediaItem.id}/stream.m3u8`;
-  });
-
-  readonly mediaItem = input.required<MediaItemDto>();
-  readonly close = output<void>();
+  readonly hlsURL = computed(
+    () => `${this.configService.getBaseURL()}/static/hls/${this.mediaItem()?.id}/stream.m3u8`,
+  );
+  readonly categoryNames = computed(
+    () => (this.mediaItem()?.categories ?? []).map((c) => c.name).join(', ') || 'Uncategorised',
+  );
 
   readonly videoPlayer = viewChild<ElementRef<HTMLVideoElement>>('videoPlayer');
 
   constructor() {
-    effect(() => {
-      const videoPlayer = this.videoPlayer();
-      if (videoPlayer) {
-        this.initialisePlayer();
-      } else {
-        this.disposePlayer();
+    effect((onCleanup) => {
+      const video = this.videoPlayer()?.nativeElement;
+      const url = this.hlsURL();
+      if (!video) return;
+
+      if (HLS.isSupported()) {
+        const hls = new HLS();
+        hls.loadSource(url);
+        hls.attachMedia(video);
+        onCleanup(() => hls.destroy());
+      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = url;
       }
     });
   }
@@ -68,38 +81,25 @@ export class MediaViewer implements OnInit, OnDestroy {
     if (!isPlatformBrowser(this.platformID)) return;
 
     document.body.classList.remove('overflow-hidden');
-
-    this.disposePlayer();
   }
 
-  closeViewer(): void {
-    this.disposePlayer();
-    this.close.emit();
+  move(by: number) {
+    const item = this.items()[this.index() + by];
+    if (!item) return;
+
+    this.index.update((i) => i + by);
+    this.moved.emit(item);
   }
 
-  private initialisePlayer(): void {
-    if (this.player()) return;
-
-    const videoPlayer = this.videoPlayer();
-    if (!videoPlayer?.nativeElement) return;
-
-    this.disposePlayer();
-
-    if (HLS.isSupported()) {
-      const hls = new HLS();
-      hls.loadSource(this.hlsURL());
-      hls.attachMedia(videoPlayer.nativeElement);
-      this.player.set(hls);
-    } else if (videoPlayer.nativeElement.canPlayType('application/vnd.apple.mpegurl')) {
-      videoPlayer.nativeElement.src = this.hlsURL();
+  onKeydown(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+      this.close.emit();
+      return;
     }
-  }
 
-  private disposePlayer(): void {
-    const player = this.player();
-    if (!player) return;
-
-    player.detachMedia();
-    this.player.set(null);
+    // A focused video uses the arrow keys to seek.
+    if (event.target instanceof HTMLVideoElement) return;
+    if (event.key === 'ArrowLeft') this.move(-1);
+    if (event.key === 'ArrowRight') this.move(1);
   }
 }
