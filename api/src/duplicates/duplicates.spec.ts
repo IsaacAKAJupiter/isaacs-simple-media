@@ -174,6 +174,16 @@ describe('Duplicates', () => {
         expect(small.item.categories.map((c) => c.name)).toEqual(['Cats']);
     });
 
+    it('groups finely striped images in other sizes and formats', async () => {
+        const svg = Buffer.from(
+            `<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1800"><pattern id="p" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="8" height="16" fill="#fff"/></pattern><rect width="2400" height="1800" fill="#357"/><circle cx="700" cy="600" r="500" fill="#e95"/><rect x="1400" y="900" width="700" height="700" fill="#122"/><rect width="1200" height="1800" fill="url(#p)"/></svg>`,
+        );
+        await upload('original.png', sharp(svg).png());
+        await upload('smaller.jpg', sharp(svg).resize(1600).jpeg());
+
+        expect(await groups()).toEqual([['original.png', 'smaller.jpg']]);
+    });
+
     it('turns images the way they are shown', async () => {
         const original = await picture(1);
         const turned = await original.clone().rotate(270).png().toBuffer();

@@ -12,6 +12,12 @@ export const FINGERPRINT_VERSION = 1;
  */
 const MIN_DETAIL = 6;
 
+/**
+ * Images are first made this size. Going straight to a tiny size takes
+ * shortcuts that turn out differently for copies in another size or format.
+ */
+const WORKING_SIZE = 256;
+
 /** Brightness is stored as a square of this many pixels, colour as a smaller one. */
 export const LUMA_SIZE = 32;
 export const CHROMA_SIZE = 8;
@@ -55,11 +61,18 @@ export async function fingerprintImage(
         ['gif', 'webp'].includes(metadata.format) && (metadata.pages ?? 1) > 1;
     if (isAnimated) return { width, height, hash: null, signature: null };
 
-    const { data, info } = await image
+    const working = await image
         .autoOrient()
         .flatten({ background: '#ffffff' })
-        .resize(LUMA_SIZE, LUMA_SIZE, { fit: 'fill' })
+        .resize(WORKING_SIZE, WORKING_SIZE, {
+            fit: 'fill',
+            fastShrinkOnLoad: false,
+        })
         .toColourspace('srgb')
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+    const { data, info } = await sharp(working.data, { raw: working.info })
+        .resize(LUMA_SIZE, LUMA_SIZE)
         .raw()
         .toBuffer({ resolveWithObject: true });
 

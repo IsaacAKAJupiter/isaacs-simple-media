@@ -3,7 +3,7 @@ import { CHROMA_SIZE, LUMA_SIZE } from './image-fingerprint';
 /**
  * How much two images have to look alike, where 1 is identical. Raise it for
  * fewer false matches, lower it to find more heavily edited copies. Copies that
- * were only resized or recompressed usually score over 0.97. Different pages of
+ * were only resized or recompressed usually score over 0.99. Different pages of
  * text, which are the hardest to tell apart, score up to 0.91.
  */
 const MIN_SIMILARITY = 0.95;
@@ -27,7 +27,7 @@ const MAX_AREA_RATIO = 4;
  */
 const MIN_CROP_GAIN = 2;
 /** How much can be cut off each side, as a share of the size of the image. */
-const CROPS = [0, 0.02, 0.04, 0.06, 0.08];
+const CROPS = [0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08];
 
 /** Below this, trying to line up the images isn't worth the time. */
 const MIN_SIMILARITY_TO_ALIGN = 0.5;
@@ -64,6 +64,7 @@ function isCropped(whole: Uint8Array, part: Uint8Array, similarity: number) {
             MAX_AREA_DIFFERENCE
     );
 }
+
 /** Finds the crop of the whole image that looks the most like the part. */
 function findCrop(whole: Uint8Array, part: Uint8Array) {
     const crop: Crop = [0, 0, 0, 0];
@@ -167,6 +168,7 @@ function areaDifferences(a: ArrayLike<number>, b: ArrayLike<number>) {
     areas.sort();
     return { largest: areas[areas.length - 1], typical: areas[32] };
 }
+
 function colourDifference(a: Uint8Array, b: Uint8Array): number {
     const length = CHROMA_SIZE * CHROMA_SIZE * 2;
     let sum = 0;
