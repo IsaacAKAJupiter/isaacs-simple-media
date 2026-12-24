@@ -7,7 +7,11 @@ import 'package:openapi/openapi.dart';
 class CategoryCard extends StatelessWidget {
   final CategoryDto? category;
 
-  const CategoryCard({super.key, required this.category});
+  /// Called when the user picks Delete from the card's menu. The menu is hidden
+  /// without it.
+  final VoidCallback? onDelete;
+
+  const CategoryCard({super.key, required this.category, this.onDelete});
 
   @override
   Widget build(BuildContext context) {
@@ -114,6 +118,25 @@ class CategoryCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (onDelete != null)
+              Positioned(
+                top: 4,
+                right: 4,
+                child: PopupMenuButton<void>(
+                  tooltip: 'Options for $name',
+                  icon: const Icon(
+                    Icons.more_vert,
+                    color: Colors.white,
+                    shadows: [Shadow(blurRadius: 4, color: Colors.black)],
+                  ),
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      onTap: onDelete,
+                      child: const Text('Delete category'),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),

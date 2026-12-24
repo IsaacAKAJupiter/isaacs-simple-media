@@ -1,8 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { In, Repository } from 'typeorm';
 import { CategoryTag } from '../category-tag/entities/category-tag.entity';
+import { MediaItem } from '../media-item/entities/media-item.entity';
+import { CategoryMediaAction } from './category-media-action';
 import { AddCategoryTagDto } from './dto/add-category-tag.dto';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
@@ -83,11 +85,54 @@ export class CategoryService {
         return newCategory;
     }
 
-    async remove(id: string) {
-        const category = await this.categoryRepository.findOneBy({ id });
-        if (!category) return null;
+    /**
+     * Deletes a category, and moves or trashes its media first if asked to.
+     * Trashing leaves out items that are also in another category.
+     */
+    async remove(
+        id: string,
+        media = CategoryMediaAction.Keep,
+        moveTo?: string,
+    ) {
+        return this.categoryRepository.manager.transaction(async (manager) => {
+            const category = await manager.findOneBy(Category, { id });
+            if (!category) return null;
 
-        return await this.categoryRepository.remove(category);
+            if (media === CategoryMediaAction.Move) {
+                if (
+                    !moveTo ||
+                    moveTo === id ||
+                    !(await manager.existsBy(Category, { id: moveTo }))
+                ) {
+                    throw new BadRequestException(
+                        'The category to move the media to does not exist.',
+                    );
+                }
+
+                // Ignores items that are already in the other category.
+                await manager.query(
+                    `INSERT OR IGNORE INTO category_media_items (category_id, media_item_id)
+                    SELECT ?, media_item_id FROM category_media_items WHERE category_id = ?`,
+                    [moveTo, id],
+                );
+            } else if (media === CategoryMediaAction.Trash) {
+                await manager
+                    .createQueryBuilder()
+                    .update(MediaItem)
+                    .set({ recycledAt: new Date() })
+                    .where('recycled_at IS NULL')
+                    .andWhere(
+                        'id IN (SELECT media_item_id FROM category_media_items WHERE category_id = :id)',
+                        { id },
+                    )
+                    .andWhere(
+                        'id NOT IN (SELECT media_item_id FROM category_media_items WHERE category_id <> :id)',
+                    )
+                    .execute();
+            }
+
+            return manager.remove(category);
+        });
     }
 
     async addTag(id: string, addCategoryTagDto: AddCategoryTagDto) {

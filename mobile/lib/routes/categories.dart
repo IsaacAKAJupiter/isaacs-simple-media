@@ -4,6 +4,7 @@ import 'package:isaacs_simple_media_mobile/routes/media_viewer.dart';
 import 'package:isaacs_simple_media_mobile/routes/provision.dart';
 import 'package:isaacs_simple_media_mobile/routes/trash.dart';
 import 'package:isaacs_simple_media_mobile/widgets/category_card.dart';
+import 'package:isaacs_simple_media_mobile/widgets/delete_category_dialog.dart';
 import 'package:openapi/openapi.dart';
 
 class CategoriesRoute extends StatefulWidget {
@@ -101,7 +102,10 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
                   }
 
                   final category = filteredCategories[index - 4];
-                  return CategoryCard(category: category);
+                  return CategoryCard(
+                    category: category,
+                    onDelete: () => _deleteCategory(category),
+                  );
                 },
               ),
             ),
@@ -200,6 +204,24 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
     if (!mounted) return;
     categories = response.data?.toList() ?? [];
     _filterCategories();
+  }
+
+  Future<void> _deleteCategory(CategoryDto category) async {
+    final deleted = await showDialog<bool>(
+      context: context,
+      builder: (context) => DeleteCategoryDialog(
+        category: category,
+        otherCategories: [
+          for (final other in categories ?? <CategoryDto>[])
+            if (other.id != category.id) other,
+        ],
+      ),
+    );
+    if (deleted != true || !mounted) return;
+
+    categories?.removeWhere((c) => c.id == category.id);
+    _filterCategories();
+    await _getCategories();
   }
 
   Future<void> _getCategoryTags() async {

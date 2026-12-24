@@ -9,9 +9,11 @@ import {
     InternalServerErrorException,
     NotFoundException,
     Param,
+    ParseEnumPipe,
     ParseIntPipe,
     Patch,
     Post,
+    Query,
 } from '@nestjs/common';
 import {
     ApiBadRequestResponse,
@@ -21,8 +23,10 @@ import {
     ApiOkResponse,
     ApiOperation,
     ApiParam,
+    ApiQuery,
     ApiTags,
 } from '@nestjs/swagger';
+import { CategoryMediaAction } from './category-media-action';
 import { CategoryService } from './category.service';
 import { AddCategoryTagDto } from './dto/add-category-tag.dto';
 import { CategoryDto } from './dto/category.dto';
@@ -127,12 +131,35 @@ export class CategoryController {
         required: true,
         description: 'The ID of the category to delete',
     })
+    @ApiQuery({
+        name: 'media',
+        required: false,
+        enum: CategoryMediaAction,
+        description:
+            'What to do with the media in the category. Defaults to keep. Trash skips media that is also in another category.',
+    })
+    @ApiQuery({
+        name: 'moveTo',
+        required: false,
+        type: String,
+        description:
+            'The ID of the category to move the media to, when media is move',
+    })
     @ApiOkResponse({
         description: 'The category has been successfully deleted.',
     })
     @ApiNotFoundResponse({ description: 'Category not found.' })
-    async remove(@Param('id') id: string) {
-        const result = await this.categoryService.remove(id);
+    @ApiBadRequestResponse({ description: 'Bad Request.' })
+    async remove(
+        @Param('id') id: string,
+        @Query(
+            'media',
+            new ParseEnumPipe(CategoryMediaAction, { optional: true }),
+        )
+        media?: CategoryMediaAction,
+        @Query('moveTo') moveTo?: string,
+    ) {
+        const result = await this.categoryService.remove(id, media, moveTo);
         if (!result) throw new NotFoundException();
 
         return { message: 'Category deleted successfully.' };

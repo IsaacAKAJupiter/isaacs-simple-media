@@ -15,6 +15,7 @@ import {
   CategoryDto,
   CategoryTagDto,
   CategoryTagsApi,
+  RemoveMediaEnum,
 } from '../../../../typescript-axios';
 import { IsmSwitch } from '../../components/ism-switch/ism-switch';
 import { ConfigService } from '../../services/config';
@@ -40,6 +41,20 @@ export class Categories {
   readonly shouldAddToViews = signal<boolean>(true);
   readonly selectedCategoryTags = signal<number[]>([]);
   readonly filter = signal<string>('');
+  readonly deletingCategory = signal<CategoryDto | null>(null);
+  readonly deleteMediaAction = signal<RemoveMediaEnum>('keep');
+  readonly deleteMoveTo = signal<string>('');
+  readonly deleteWorking = signal<boolean>(false);
+  readonly deleteCounts = computed(() => {
+    const items = this.deletingCategory()?.mediaItems ?? [];
+    const shared = items.filter((i) => (i.categories ?? []).length > 1).length;
+    return { total: items.length, shared, only: items.length - shared };
+  });
+  readonly otherCategories = computed(() =>
+    (this.categories() ?? [])
+      .filter((c) => c.id !== this.deletingCategory()?.id)
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  );
   readonly filteredCategories = computed(() => {
     const categories = this.categories();
     const selectedCategoryTags = this.selectedCategoryTags();
@@ -68,6 +83,8 @@ export class Categories {
     viewChild.required<ElementRef<HTMLDialogElement>>('createCategoryDialog');
   private createCategoryTagDialog =
     viewChild.required<ElementRef<HTMLDialogElement>>('createCategoryTagDialog');
+  private deleteCategoryDialog =
+    viewChild.required<ElementRef<HTMLDialogElement>>('deleteCategoryDialog');
 
   constructor() {
     afterNextRender(() => {
@@ -135,18 +152,35 @@ export class Categories {
     this.createCategoryTagDialog().nativeElement.close();
   }
 
-  async deleteCategory(id: string) {
-    if (!this.categoriesApi) return;
+  openDeleteCategory(category: CategoryDto) {
+    this.deletingCategory.set(category);
+    this.deleteMediaAction.set('keep');
+    this.deleteMoveTo.set('');
+    this.deleteCategoryDialog().nativeElement.showModal();
+  }
 
-    if (!confirm('Are you sure you want to delete this category?')) return;
+  async deleteCategory() {
+    const category = this.deletingCategory();
+    if (!this.categoriesApi || !category || this.deleteWorking()) return;
 
-    const response = await this.categoriesApi.remove(id);
-    if (response.status !== 200) {
+    const media = this.deleteMediaAction();
+    const moveTo = media === 'move' ? this.deleteMoveTo() : undefined;
+    if (media === 'move' && !moveTo) return;
+
+    this.deleteWorking.set(true);
+    try {
+      await this.categoriesApi.remove(category.id, media, moveTo);
+    } catch {
       alert('Failed deleting category.');
       return;
+    } finally {
+      this.deleteWorking.set(false);
     }
 
-    this.categories.update((c) => (c || []).filter((sc) => sc.id !== id));
+    this.deleteCategoryDialog().nativeElement.close();
+    this.categories.update((c) => (c || []).filter((sc) => sc.id !== category.id));
+    // The other categories list their media, which may have just changed.
+    await this.loadCategories();
   }
 
   async loadCategoryTags() {

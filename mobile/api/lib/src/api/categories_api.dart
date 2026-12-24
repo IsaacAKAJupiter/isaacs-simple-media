@@ -368,6 +368,8 @@ class CategoriesApi {
   ///
   /// Parameters:
   /// * [id] - The ID of the category to delete
+  /// * [media] - What to do with the media in the category. Defaults to keep. Trash skips media that is also in another category.
+  /// * [moveTo] - The ID of the category to move the media to, when media is move
   /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
   /// * [headers] - Can be used to add additional headers to the request
   /// * [extras] - Can be used to add flags to the request
@@ -379,6 +381,8 @@ class CategoriesApi {
   /// Throws [DioException] if API call or serialization fails
   Future<Response<void>> remove({ 
     required String id,
+    String? media,
+    String? moveTo,
     CancelToken? cancelToken,
     Map<String, dynamic>? headers,
     Map<String, dynamic>? extra,
@@ -399,9 +403,15 @@ class CategoriesApi {
       validateStatus: validateStatus,
     );
 
+    final _queryParameters = <String, dynamic>{
+      if (media != null) r'media': encodeQueryParameter(_serializers, media, const FullType(String)),
+      if (moveTo != null) r'moveTo': encodeQueryParameter(_serializers, moveTo, const FullType(String)),
+    };
+
     final _response = await _dio.request<Object>(
       _path,
       options: _options,
+      queryParameters: _queryParameters,
       cancelToken: cancelToken,
       onSendProgress: onSendProgress,
       onReceiveProgress: onReceiveProgress,
