@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
+import 'package:isaacs_simple_media_mobile/media_filters.dart';
 import 'package:isaacs_simple_media_mobile/media_sort.dart';
 import 'package:isaacs_simple_media_mobile/playback.dart';
 import 'package:isaacs_simple_media_mobile/routes/media_viewer.dart';
@@ -11,6 +13,7 @@ import 'package:isaacs_simple_media_mobile/show_shuffle.dart';
 import 'package:isaacs_simple_media_mobile/shuffle_settings.dart';
 import 'package:isaacs_simple_media_mobile/upload_files.dart';
 import 'package:isaacs_simple_media_mobile/widgets/category_picker_sheet.dart';
+import 'package:isaacs_simple_media_mobile/widgets/media_filter_bar.dart';
 import 'package:isaacs_simple_media_mobile/widgets/media_grid_item.dart';
 import 'package:openapi/openapi.dart';
 
@@ -22,12 +25,16 @@ const _maxPageSize = 500;
 /// How many items before the last one to start loading more.
 const _loadMoreMargin = 20;
 
+/// How long to wait for more typing before searching.
+const _typingDelay = Duration(milliseconds: 300);
+
 class MediaGridRoute extends StatefulWidget {
   const MediaGridRoute({
     super.key,
     this.categoryID,
     this.favourites = false,
     this.watching = false,
+    this.searching = false,
     required this.title,
   });
 
@@ -38,6 +45,9 @@ class MediaGridRoute extends StatefulWidget {
 
   /// Whether to show the unfinished videos instead of a category.
   final bool watching;
+
+  /// Whether to let the user search all media instead of showing a category.
+  final bool searching;
   final String title;
 
   @override
@@ -46,7 +56,13 @@ class MediaGridRoute extends StatefulWidget {
 
 class _MediaGridRouteState extends State<MediaGridRoute> {
   /// Whether this shows media from any category.
-  bool get _isCollection => widget.favourites || widget.watching;
+  bool get _isCollection =>
+      widget.favourites || widget.watching || widget.searching;
+
+  /// Only used for searching.
+  MediaFilters _filters = const MediaFilters();
+  final _searchController = TextEditingController();
+  Timer? _typingTimer;
 
   /// The items loaded so far.
   List<MediaItemDto>? _items;
@@ -75,6 +91,13 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _typingTimer?.cancel();
+    _searchController.dispose();
+    super.dispose();
   }
 
   /// Loads the list again, with as many items as before to keep the scroll
@@ -118,10 +141,17 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
           ? 'favourites'
           : widget.watching
           ? continueWatchingID
+          : widget.searching
+          ? _filters.category?.id ?? 'all'
           : widget.categoryID ?? uncategorisedID,
       sort: _sort,
       cursor: cursor,
       limit: min(limit, _maxPageSize),
+      search: _filters.search.isEmpty ? null : _filters.search,
+      media: _filters.media,
+      favourites: _filters.favourites ? true : null,
+      from: _filters.from,
+      to: _filters.to,
     );
     return response.data!;
   }
@@ -182,9 +212,13 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            hasSelection ? '${_selectedIDs.length} selected' : widget.title,
-          ),
+          title: widget.searching && !hasSelection
+              ? _buildSearchField()
+              : Text(
+                  hasSelection
+                      ? '${_selectedIDs.length} selected'
+                      : widget.title,
+                ),
           leading: hasSelection
               ? IconButton(
                   tooltip: 'Clear selection',
@@ -210,7 +244,7 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
                       icon: const Icon(Icons.upload),
                       onPressed: _upload,
                     ),
-                  if (!widget.watching)
+                  if (!widget.watching && !widget.searching)
                     IconButton(
                       tooltip: 'Shuffle',
                       icon: const Icon(Icons.shuffle),
@@ -239,7 +273,15 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
                 )
               : null,
         ),
-        body: _buildBody(items),
+        body: widget.searching
+            ? Column(
+                children: [
+                  if (!hasSelection)
+                    MediaFilterBar(filters: _filters, onChanged: _search),
+                  Expanded(child: _buildBody(items)),
+                ],
+              )
+            : _buildBody(items),
       ),
     );
   }
@@ -315,6 +357,8 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
             ? Text(
                 widget.watching
                     ? 'No unfinished videos.'
+                    : widget.searching
+                    ? 'Nothing found.'
                     : 'No media items found.',
               )
             : _buildLoadingMore(),
@@ -371,6 +415,55 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
       },
       child: const Text('Failed loading more. Try again'),
     );
+  }
+
+  Widget _buildSearchField() {
+    return TextField(
+      controller: _searchController,
+      // Not again after a selection, which hides this for a while.
+      autofocus: _loadID <= 1,
+      textInputAction: TextInputAction.search,
+      textAlignVertical: TextAlignVertical.center,
+      decoration: InputDecoration(
+        hintText: 'Search file names',
+        border: InputBorder.none,
+        suffixIcon: _searchController.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear',
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  _searchController.clear();
+                  _search(_filters.copyWith(search: ''));
+                },
+              ),
+      ),
+      onChanged: (_) {
+        // Shows or hides the button.
+        setState(() {});
+        _typingTimer?.cancel();
+        _typingTimer = Timer(_typingDelay, _searchText);
+      },
+      onSubmitted: (_) => _searchText(),
+    );
+  }
+
+  void _searchText() {
+    final search = _searchController.text.trim();
+    if (mounted && search != _filters.search) {
+      _search(_filters.copyWith(search: search));
+    }
+  }
+
+  void _search(MediaFilters filters) {
+    _typingTimer?.cancel();
+    setState(() {
+      _filters = filters.copyWith(search: _searchController.text.trim());
+      _items = null;
+      _nextCursor = null;
+      _error = null;
+    });
+    _load();
   }
 
   Future<void> _changeSort(String sort) async {

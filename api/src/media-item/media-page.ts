@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { ShuffleMedia } from './shuffle';
 
 export enum MediaSort {
     Newest = 'newest',
@@ -16,6 +17,15 @@ export interface MediaPageOptions {
     /** The nextCursor of the page before. */
     cursor?: string;
     limit?: number;
+    /** Words that all have to be in the file name. */
+    search?: string;
+    media?: ShuffleMedia;
+    /** Whether to only return favourites. */
+    favourites?: boolean;
+    /** Only return what was added at this time or later. */
+    from?: Date;
+    /** Only return what was added before this time. */
+    to?: Date;
 }
 
 export const DEFAULT_PAGE_SIZE = 60;

@@ -11,7 +11,7 @@ import {
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
 import type ImagesLoaded from 'imagesloaded';
 import type Masonry from 'masonry-layout';
 import { Subscription } from 'rxjs';
@@ -26,7 +26,14 @@ import {
 } from '../../../../typescript-axios';
 import { FileUpload } from '../../components/file-upload/file-upload';
 import { MediaViewer } from '../../components/media-viewer/media-viewer';
+import { SearchForm } from '../../components/search-form/search-form';
 import { ConfigService } from '../../services/config';
+import {
+  filtersFromParams,
+  filtersToParams,
+  MediaFilters,
+  startOfDay,
+} from '../../services/media-filters';
 import { loadMediaSort, MEDIA_SORTS, saveMediaSort } from '../../services/media-sort';
 import { MediaURLService } from '../../services/media-url';
 import { PlaybackService } from '../../services/playback';
@@ -35,7 +42,7 @@ import { UploadService } from '../../services/upload';
 
 @Component({
   selector: 'app-category',
-  imports: [RouterLink, FileUpload, MediaViewer, FormsModule],
+  imports: [RouterLink, FileUpload, MediaViewer, SearchForm, FormsModule],
   templateUrl: './category.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './category.css',
@@ -56,8 +63,20 @@ export class Category implements OnDestroy {
   readonly favourites = this.route.snapshot.routeConfig?.path === 'favourites';
   /** Whether this shows the unfinished videos instead of a category. */
   readonly watching = this.route.snapshot.routeConfig?.path === 'continue-watching';
+  /** Whether this shows the media that matches the filters. */
+  readonly searching = this.route.snapshot.routeConfig?.path === 'search';
+  /** Only used for searching, and empty otherwise. */
+  readonly filters = signal(
+    filtersFromParams(this.searching ? this.route.snapshot.queryParamMap : convertToParamMap({})),
+  );
   /** What the API calls these, or null for a category or uncategorised media. */
-  readonly collection = this.favourites ? 'favourites' : this.watching ? 'continue-watching' : null;
+  readonly collection = this.favourites
+    ? 'favourites'
+    : this.watching
+      ? 'continue-watching'
+      : this.searching
+        ? 'all'
+        : null;
   readonly categoryID = signal<string | null>(null);
   readonly category = signal<CategoryDto | null>(null);
   readonly shouldAddToViews = signal<boolean>(false);
@@ -218,11 +237,19 @@ export class Category implements OnDestroy {
     if (!this.mediaItemApi) return;
 
     const loadID = this.loadID;
+    const { category, search, media, favourites, from, to } = this.filters();
     try {
       const response = await this.mediaItemApi.mediaItemsPage(
-        this.collection ?? this.categoryID() ?? UNCATEGORISED,
+        category || (this.collection ?? this.categoryID() ?? UNCATEGORISED),
         this.sort(),
         cursor ?? undefined,
+        undefined,
+        search.trim() || undefined,
+        media || undefined,
+        favourites || undefined,
+        startOfDay(from),
+        // The last day counts as a whole.
+        startOfDay(to, 1),
       );
       if (loadID !== this.loadID) return;
 
@@ -244,6 +271,14 @@ export class Category implements OnDestroy {
     const end = this.gridEnd()?.nativeElement;
     if (!end || this.loadFailed()) return;
     if (end.getBoundingClientRect().top < window.innerHeight * 2) this.loadMore();
+  }
+
+  async changeFilters(filters: MediaFilters) {
+    this.filters.set(filters);
+    this.checkedMediaItems.set(new Set());
+    // Keeps the filters when coming back from another page.
+    this.router.navigate([], { queryParams: filtersToParams(filters), replaceUrl: true });
+    await this.loadMedia();
   }
 
   async changeSort(sort: MediaItemsPageSortEnum) {

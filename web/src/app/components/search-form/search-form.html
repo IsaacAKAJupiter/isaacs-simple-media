@@ -1,0 +1,77 @@
+<form
+  role="search"
+  class="mb-4 grid grid-cols-2 md:grid-cols-4 gap-2 items-end"
+  (submit)="$event.preventDefault()"
+>
+  <input
+    #search
+    type="search"
+    aria-label="File name"
+    placeholder="Search file names..."
+    class="col-span-full text-white bg-gray-700 rounded outline-none"
+    [value]="filters().search"
+    (input)="type(search.value)"
+  />
+  <label class="flex flex-col">
+    Type
+    <select
+      #media
+      class="text-black bg-white rounded outline-none"
+      (change)="change({ media: $any(media.value) })"
+    >
+      <option value="" [selected]="!filters().media">All</option>
+      <option value="images" [selected]="filters().media === 'images'">Images</option>
+      <option value="videos" [selected]="filters().media === 'videos'">Videos</option>
+    </select>
+  </label>
+  <label class="flex flex-col">
+    Category
+    <select
+      #category
+      class="text-black bg-white rounded outline-none w-full"
+      (change)="change({ category: category.value })"
+    >
+      <option value="" [selected]="!filters().category">All</option>
+      <option value="uncategorised" [selected]="filters().category === 'uncategorised'">
+        Uncategorised
+      </option>
+      @for (option of categories(); track option.id) {
+        <option [value]="option.id" [selected]="filters().category === option.id">
+          {{ option.name }}
+        </option>
+      }
+    </select>
+  </label>
+  <label class="flex flex-col">
+    Added from
+    <input
+      #from
+      type="date"
+      class="text-black bg-white rounded outline-none w-full"
+      [value]="filters().from"
+      [max]="filters().to"
+      (change)="change({ from: from.value })"
+    />
+  </label>
+  <label class="flex flex-col">
+    Added until
+    <input
+      #to
+      type="date"
+      class="text-black bg-white rounded outline-none w-full"
+      [value]="filters().to"
+      [min]="filters().from"
+      (change)="change({ to: to.value })"
+    />
+  </label>
+  <label class="col-span-full flex gap-2 items-center w-fit cursor-pointer">
+    <input
+      #favourites
+      type="checkbox"
+      class="rounded"
+      [checked]="filters().favourites"
+      (change)="change({ favourites: favourites.checked })"
+    />
+    Only favourites
+  </label>
+</form>

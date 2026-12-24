@@ -73,6 +73,7 @@ class _MediaGridItemState extends State<MediaGridItem>
                 child: LinearProgressIndicator(
                   value: progress,
                   semanticsLabel: 'Watched',
+                  color: Colors.redAccent,
                   backgroundColor: Colors.black.withValues(alpha: 0.6),
                 ),
               ),

@@ -18,7 +18,7 @@ import { pipeline } from 'node:stream/promises';
 import { Category } from 'src/category/entities/category.entity';
 import { hideRecycled } from 'src/category/hide-recycled';
 import { JobsService } from 'src/jobs/jobs.service';
-import { In, IsNull, Not, Repository } from 'typeorm';
+import { In, IsNull, Not, Repository, SelectQueryBuilder } from 'typeorm';
 import { MediaItem } from './entities/media-item.entity';
 import { needsImageThumbnail } from './image-thumbnail';
 import {
@@ -119,6 +119,7 @@ export class MediaItemService implements OnApplicationBootstrap {
                 { category },
             );
         }
+        this.filterPage(query, options);
         const total = await query.getCount();
 
         if (options.cursor) {
@@ -155,6 +156,34 @@ export class MediaItemService implements OnApplicationBootstrap {
                     ? encodeCursor(pageRows[pageRows.length - 1])
                     : null,
         };
+    }
+
+    private filterPage(
+        query: SelectQueryBuilder<MediaItem>,
+        { search, media, favourites, from, to }: MediaPageOptions,
+    ) {
+        const words = search?.split(/\s+/).filter(Boolean) ?? [];
+        for (const [i, word] of words.entries()) {
+            query.andWhere(`item.file_name LIKE :word${i} ESCAPE '\\'`, {
+                [`word${i}`]: `%${word.replace(/[\\%_]/g, '\\$&')}%`,
+            });
+        }
+        if (media) {
+            const not = media === ShuffleMedia.Images ? 'NOT ' : '';
+            query.andWhere(`item.media_type ${not}LIKE 'video/%'`);
+        }
+        if (favourites) query.andWhere('item.favourite = 1');
+        // Saved dates have milliseconds or not, so this compares whole seconds.
+        if (from) {
+            query.andWhere('datetime(item.created_at) >= datetime(:from)', {
+                from: from.toISOString(),
+            });
+        }
+        if (to) {
+            query.andWhere('datetime(item.created_at) < datetime(:to)', {
+                to: to.toISOString(),
+            });
+        }
     }
 
     async favourites(): Promise<MediaItem[]> {

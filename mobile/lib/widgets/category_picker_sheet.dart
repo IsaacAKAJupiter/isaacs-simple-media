@@ -1,29 +1,41 @@
 import 'package:isaacs_simple_media_mobile/api_config.dart';
+import 'package:isaacs_simple_media_mobile/shuffle_settings.dart';
 import 'package:isaacs_simple_media_mobile/widgets/new_category_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openapi/openapi.dart';
 
 /// Lets the user pick or create a category. Returns null when dismissed.
+///
+/// [forSearch] offers [uncategorisedID] instead of a new category.
 Future<CategoryDto?> pickCategory(
   BuildContext context, {
   required String title,
   String? excludeID,
+  bool forSearch = false,
 }) {
   return showModalBottomSheet<CategoryDto>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (context) =>
-        _CategoryPickerSheet(title: title, excludeID: excludeID),
+    builder: (context) => _CategoryPickerSheet(
+      title: title,
+      excludeID: excludeID,
+      forSearch: forSearch,
+    ),
   );
 }
 
 class _CategoryPickerSheet extends StatefulWidget {
-  const _CategoryPickerSheet({required this.title, this.excludeID});
+  const _CategoryPickerSheet({
+    required this.title,
+    this.excludeID,
+    required this.forSearch,
+  });
 
   final String title;
   final String? excludeID;
+  final bool forSearch;
 
   @override
   State<_CategoryPickerSheet> createState() => _CategoryPickerSheetState();
@@ -93,11 +105,25 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
               onChanged: (value) => setState(() => _filter = value),
             ),
           ),
-          ListTile(
-            leading: const Icon(Icons.add),
-            title: const Text('New category'),
-            onTap: _createCategory,
-          ),
+          if (widget.forSearch)
+            ListTile(
+              title: const Text('Uncategorised'),
+              onTap: () => Navigator.of(context).pop(
+                CategoryDto(
+                  (b) => b
+                    ..id = uncategorisedID
+                    ..name = 'Uncategorised'
+                    ..createdAt = DateTime(2000).toUtc()
+                    ..updatedAt = DateTime(2000).toUtc(),
+                ),
+              ),
+            )
+          else
+            ListTile(
+              leading: const Icon(Icons.add),
+              title: const Text('New category'),
+              onTap: _createCategory,
+            ),
           if (_error != null)
             const Padding(
               padding: EdgeInsets.all(16),

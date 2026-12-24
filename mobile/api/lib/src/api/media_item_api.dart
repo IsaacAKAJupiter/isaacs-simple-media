@@ -1075,13 +1075,18 @@ class MediaItemApi {
   }
 
   /// Get a page of the media items in a category.
-  /// 
+  /// All other filters have to match as well.
   ///
   /// Parameters:
   /// * [category] - A category ID, uncategorised, favourites, continue-watching or all.
   /// * [sort] - Defaults to most-viewed. Has no effect on continue-watching.
   /// * [cursor] - The nextCursor of the page before, with the same sort.
   /// * [limit] - The size of the page, up to 500. Defaults to 60.
+  /// * [search] - Words that all have to be in the file name.
+  /// * [media] - Only return this kind of media.
+  /// * [favourites] - Whether to only return favourites.
+  /// * [from] - Only return media added at this ISO 8601 time or later.
+  /// * [to] - Only return media added before this ISO 8601 time.
   /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
   /// * [headers] - Can be used to add additional headers to the request
   /// * [extras] - Can be used to add flags to the request
@@ -1096,6 +1101,11 @@ class MediaItemApi {
     String? sort,
     String? cursor,
     num? limit,
+    String? search,
+    String? media,
+    bool? favourites,
+    String? from,
+    String? to,
     CancelToken? cancelToken,
     Map<String, dynamic>? headers,
     Map<String, dynamic>? extra,
@@ -1121,6 +1131,11 @@ class MediaItemApi {
       if (sort != null) r'sort': encodeQueryParameter(_serializers, sort, const FullType(String)),
       if (cursor != null) r'cursor': encodeQueryParameter(_serializers, cursor, const FullType(String)),
       if (limit != null) r'limit': encodeQueryParameter(_serializers, limit, const FullType(num)),
+      if (search != null) r'search': encodeQueryParameter(_serializers, search, const FullType(String)),
+      if (media != null) r'media': encodeQueryParameter(_serializers, media, const FullType(String)),
+      if (favourites != null) r'favourites': encodeQueryParameter(_serializers, favourites, const FullType(bool)),
+      if (from != null) r'from': encodeQueryParameter(_serializers, from, const FullType(String)),
+      if (to != null) r'to': encodeQueryParameter(_serializers, to, const FullType(String)),
     };
 
     final _response = await _dio.request<Object>(

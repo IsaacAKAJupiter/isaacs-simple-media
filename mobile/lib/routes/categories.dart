@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
 import 'package:isaacs_simple_media_mobile/playback.dart';
 import 'package:isaacs_simple_media_mobile/routes/duplicates.dart';
+import 'package:isaacs_simple_media_mobile/routes/media_grid.dart';
 import 'package:isaacs_simple_media_mobile/routes/provision.dart';
 import 'package:isaacs_simple_media_mobile/routes/stats.dart';
 import 'package:isaacs_simple_media_mobile/routes/trash.dart';
@@ -101,6 +102,12 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
       appBar: AppBar(
         title: const Text('Categories'),
         actions: [
+          IconButton(
+            tooltip: 'Search media',
+            icon: const Icon(Icons.search),
+            onPressed: () =>
+                _open(const MediaGridRoute(title: 'Search', searching: true)),
+          ),
           IconButton(
             tooltip: 'Upload',
             icon: const Icon(Icons.upload),

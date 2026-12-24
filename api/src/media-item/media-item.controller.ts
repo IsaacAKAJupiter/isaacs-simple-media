@@ -11,6 +11,7 @@ import {
     Param,
     ParseArrayPipe,
     ParseBoolPipe,
+    ParseDatePipe,
     ParseEnumPipe,
     ParseIntPipe,
     ParseUUIDPipe,
@@ -77,7 +78,10 @@ export class MediaItemController {
     }
 
     @Get('page')
-    @ApiOperation({ summary: 'Get a page of the media items in a category.' })
+    @ApiOperation({
+        summary: 'Get a page of the media items in a category.',
+        description: 'All other filters have to match as well.',
+    })
     @ApiQuery({
         name: 'category',
         required: true,
@@ -104,6 +108,36 @@ export class MediaItemController {
         type: Number,
         description: 'The size of the page, up to 500. Defaults to 60.',
     })
+    @ApiQuery({
+        name: 'search',
+        required: false,
+        type: String,
+        description: 'Words that all have to be in the file name.',
+    })
+    @ApiQuery({
+        name: 'media',
+        required: false,
+        enum: ShuffleMedia,
+        description: 'Only return this kind of media.',
+    })
+    @ApiQuery({
+        name: 'favourites',
+        required: false,
+        type: Boolean,
+        description: 'Whether to only return favourites.',
+    })
+    @ApiQuery({
+        name: 'from',
+        required: false,
+        type: String,
+        description: 'Only return media added at this ISO 8601 time or later.',
+    })
+    @ApiQuery({
+        name: 'to',
+        required: false,
+        type: String,
+        description: 'Only return media added before this ISO 8601 time.',
+    })
     @ApiOkResponse({
         description: 'A page of media items.',
         type: MediaPageDto,
@@ -116,8 +150,25 @@ export class MediaItemController {
         sort?: MediaSort,
         @Query('cursor') cursor?: string,
         @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
+        @Query('search') search?: string,
+        @Query('media', new ParseEnumPipe(ShuffleMedia, { optional: true }))
+        media?: ShuffleMedia,
+        @Query('favourites', new ParseBoolPipe({ optional: true }))
+        favourites?: boolean,
+        @Query('from', new ParseDatePipe({ optional: true })) from?: Date,
+        @Query('to', new ParseDatePipe({ optional: true })) to?: Date,
     ) {
-        return this.mediaService.page({ category, sort, cursor, limit });
+        return this.mediaService.page({
+            category,
+            sort,
+            cursor,
+            limit,
+            search,
+            media,
+            favourites,
+            from,
+            to,
+        });
     }
 
     @Get('favourites')

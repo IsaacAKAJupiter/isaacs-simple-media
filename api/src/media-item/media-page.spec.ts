@@ -5,7 +5,7 @@ import { DataSource, Repository } from 'typeorm';
 import { MediaItem } from './entities/media-item.entity';
 import { MediaItemService } from './media-item.service';
 import { decodeCursor, MediaPageOptions, MediaSort } from './media-page';
-import { ALL, FAVOURITES, UNCATEGORISED } from './shuffle';
+import { ALL, FAVOURITES, ShuffleMedia, UNCATEGORISED } from './shuffle';
 
 describe('MediaItemService.page', () => {
     let dataSource: DataSource;
@@ -101,6 +101,70 @@ describe('MediaItemService.page', () => {
             limit: 3,
         });
         expect(result.join(' ')).toBe('loose b dog e d c loose2 a');
+    });
+
+    describe('filters', () => {
+        /** Everything that matches, by name and one item at a time. */
+        async function find(options: Partial<MediaPageOptions>) {
+            const result = await pages({
+                category: ALL,
+                sort: MediaSort.Name,
+                limit: 1,
+                ...options,
+            });
+            return result.filter(Boolean).join(' ');
+        }
+
+        it('finds all words in any order, whatever their case', async () => {
+            expect(await find({ search: 'BRAVO' })).toBe('b e');
+            expect(await find({ search: ' ha   al ' })).toBe('c');
+            expect(await find({ search: 'alpha bravo' })).toBe('');
+            expect(await find({ search: '  ' })).toBe(
+                'c b e d a loose dog loose2',
+            );
+            expect(await find({ search: 'bravo', category: 'dogs' })).toBe('b');
+        });
+
+        it('takes special characters literally', async () => {
+            await items.update('a', { fileName: '100%_a\\b.png' });
+            for (const search of ['%', '_', '\\', '0%_', "'"]) {
+                expect(await find({ search })).toBe(search === "'" ? '' : 'a');
+            }
+        });
+
+        it('filters by type and favourite', async () => {
+            await items.update(['a', 'b'], { mediaType: 'video/mp4' });
+            await items.update(['b', 'c'], { favourite: true });
+            expect(await find({ media: ShuffleMedia.Videos })).toBe('b a');
+            expect(
+                await find({ media: ShuffleMedia.Images, category: 'cats' }),
+            ).toBe('c e d');
+            expect(await find({ favourites: true })).toBe('c b');
+            expect(await find({ favourites: false, category: 'dogs' })).toBe(
+                'b dog',
+            );
+            const page = await service.page({
+                category: ALL,
+                media: ShuffleMedia.Videos,
+                favourites: true,
+            });
+            expect(page).toMatchObject({ total: 1, nextCursor: null });
+        });
+
+        it('filters by when media was added', async () => {
+            const day = (day: number) => new Date(2026, 0, day);
+            expect(await find({ from: day(2), to: day(3) })).toBe('b loose2');
+            expect(await find({ from: day(3) })).toBe('c e d dog');
+            expect(await find({ to: day(2) })).toBe('a loose');
+
+            // The database writes these without milliseconds.
+            await dataSource.query(
+                `UPDATE media_items SET created_at = '2030-01-01 00:00:00' WHERE id = 'a'`,
+            );
+            const added = new Date('2030-01-01T00:00:00Z');
+            expect(await find({ from: added })).toBe('a');
+            expect(await find({ from: day(20), to: added })).toBe('');
+        });
     });
 
     it('sorts by most viewed unless told otherwise', async () => {

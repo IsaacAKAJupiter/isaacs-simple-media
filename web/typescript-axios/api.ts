@@ -2516,16 +2516,21 @@ export const MediaItemApiAxiosParamCreator = function (configuration?: Configura
             };
         },
         /**
-         * 
+         * All other filters have to match as well.
          * @summary Get a page of the media items in a category.
          * @param {string} category A category ID, uncategorised, favourites, continue-watching or all.
          * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed. Has no effect on continue-watching.
          * @param {string} [cursor] The nextCursor of the page before, with the same sort.
          * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
+         * @param {string} [search] Words that all have to be in the file name.
+         * @param {MediaItemsPageMediaEnum} [media] Only return this kind of media.
+         * @param {boolean} [favourites] Whether to only return favourites.
+         * @param {string} [from] Only return media added at this ISO 8601 time or later.
+         * @param {string} [to] Only return media added before this ISO 8601 time.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        mediaItemsPage: async (category: string, sort?: MediaItemsPageSortEnum, cursor?: string, limit?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        mediaItemsPage: async (category: string, sort?: MediaItemsPageSortEnum, cursor?: string, limit?: number, search?: string, media?: MediaItemsPageMediaEnum, favourites?: boolean, from?: string, to?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'category' is not null or undefined
             assertParamExists('mediaItemsPage', 'category', category)
             const localVarPath = `/media-item/page`;
@@ -2554,6 +2559,26 @@ export const MediaItemApiAxiosParamCreator = function (configuration?: Configura
 
             if (limit !== undefined) {
                 localVarQueryParameter['limit'] = limit;
+            }
+
+            if (search !== undefined) {
+                localVarQueryParameter['search'] = search;
+            }
+
+            if (media !== undefined) {
+                localVarQueryParameter['media'] = media;
+            }
+
+            if (favourites !== undefined) {
+                localVarQueryParameter['favourites'] = favourites;
+            }
+
+            if (from !== undefined) {
+                localVarQueryParameter['from'] = from;
+            }
+
+            if (to !== undefined) {
+                localVarQueryParameter['to'] = to;
             }
 
 
@@ -2873,17 +2898,22 @@ export const MediaItemApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
+         * All other filters have to match as well.
          * @summary Get a page of the media items in a category.
          * @param {string} category A category ID, uncategorised, favourites, continue-watching or all.
          * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed. Has no effect on continue-watching.
          * @param {string} [cursor] The nextCursor of the page before, with the same sort.
          * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
+         * @param {string} [search] Words that all have to be in the file name.
+         * @param {MediaItemsPageMediaEnum} [media] Only return this kind of media.
+         * @param {boolean} [favourites] Whether to only return favourites.
+         * @param {string} [from] Only return media added at this ISO 8601 time or later.
+         * @param {string} [to] Only return media added before this ISO 8601 time.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async mediaItemsPage(category: string, sort?: MediaItemsPageSortEnum, cursor?: string, limit?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<MediaPageDto>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.mediaItemsPage(category, sort, cursor, limit, options);
+        async mediaItemsPage(category: string, sort?: MediaItemsPageSortEnum, cursor?: string, limit?: number, search?: string, media?: MediaItemsPageMediaEnum, favourites?: boolean, from?: string, to?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<MediaPageDto>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mediaItemsPage(category, sort, cursor, limit, search, media, favourites, from, to, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['MediaItemApi.mediaItemsPage']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -3084,17 +3114,22 @@ export const MediaItemApiFactory = function (configuration?: Configuration, base
             return localVarFp.unRecycleMediaItem(id, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
+         * All other filters have to match as well.
          * @summary Get a page of the media items in a category.
          * @param {string} category A category ID, uncategorised, favourites, continue-watching or all.
          * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed. Has no effect on continue-watching.
          * @param {string} [cursor] The nextCursor of the page before, with the same sort.
          * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
+         * @param {string} [search] Words that all have to be in the file name.
+         * @param {MediaItemsPageMediaEnum} [media] Only return this kind of media.
+         * @param {boolean} [favourites] Whether to only return favourites.
+         * @param {string} [from] Only return media added at this ISO 8601 time or later.
+         * @param {string} [to] Only return media added before this ISO 8601 time.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        mediaItemsPage(category: string, sort?: MediaItemsPageSortEnum, cursor?: string, limit?: number, options?: RawAxiosRequestConfig): AxiosPromise<MediaPageDto> {
-            return localVarFp.mediaItemsPage(category, sort, cursor, limit, options).then((request) => request(axios, basePath));
+        mediaItemsPage(category: string, sort?: MediaItemsPageSortEnum, cursor?: string, limit?: number, search?: string, media?: MediaItemsPageMediaEnum, favourites?: boolean, from?: string, to?: string, options?: RawAxiosRequestConfig): AxiosPromise<MediaPageDto> {
+            return localVarFp.mediaItemsPage(category, sort, cursor, limit, search, media, favourites, from, to, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -3311,18 +3346,23 @@ export class MediaItemApi extends BaseAPI {
     }
 
     /**
-     * 
+     * All other filters have to match as well.
      * @summary Get a page of the media items in a category.
      * @param {string} category A category ID, uncategorised, favourites, continue-watching or all.
      * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed. Has no effect on continue-watching.
      * @param {string} [cursor] The nextCursor of the page before, with the same sort.
      * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
+     * @param {string} [search] Words that all have to be in the file name.
+     * @param {MediaItemsPageMediaEnum} [media] Only return this kind of media.
+     * @param {boolean} [favourites] Whether to only return favourites.
+     * @param {string} [from] Only return media added at this ISO 8601 time or later.
+     * @param {string} [to] Only return media added before this ISO 8601 time.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof MediaItemApi
      */
-    public mediaItemsPage(category: string, sort?: MediaItemsPageSortEnum, cursor?: string, limit?: number, options?: RawAxiosRequestConfig) {
-        return MediaItemApiFp(this.configuration).mediaItemsPage(category, sort, cursor, limit, options).then((request) => request(this.axios, this.basePath));
+    public mediaItemsPage(category: string, sort?: MediaItemsPageSortEnum, cursor?: string, limit?: number, search?: string, media?: MediaItemsPageMediaEnum, favourites?: boolean, from?: string, to?: string, options?: RawAxiosRequestConfig) {
+        return MediaItemApiFp(this.configuration).mediaItemsPage(category, sort, cursor, limit, search, media, favourites, from, to, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -3618,6 +3658,14 @@ export const MediaItemsPageSortEnum = {
     Largest: 'largest'
 } as const;
 export type MediaItemsPageSortEnum = typeof MediaItemsPageSortEnum[keyof typeof MediaItemsPageSortEnum];
+/**
+ * @export
+ */
+export const MediaItemsPageMediaEnum = {
+    Images: 'images',
+    Videos: 'videos'
+} as const;
+export type MediaItemsPageMediaEnum = typeof MediaItemsPageMediaEnum[keyof typeof MediaItemsPageMediaEnum];
 /**
  * @export
  */
