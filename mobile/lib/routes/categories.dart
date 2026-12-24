@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
 import 'package:isaacs_simple_media_mobile/routes/media_viewer.dart';
 import 'package:isaacs_simple_media_mobile/routes/provision.dart';
+import 'package:isaacs_simple_media_mobile/routes/trash.dart';
 import 'package:isaacs_simple_media_mobile/widgets/category_card.dart';
 import 'package:openapi/openapi.dart';
 
@@ -53,6 +54,16 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
       appBar: AppBar(
         title: const Text('Categories'),
         actions: [
+          IconButton(
+            tooltip: 'Trash',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(builder: (context) => const TrashRoute()),
+              );
+              if (mounted) await _getCategories();
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: () {
@@ -186,9 +197,9 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
 
   Future<void> _getCategories() async {
     final response = await categoriesApi.findAll();
+    if (!mounted) return;
     categories = response.data?.toList() ?? [];
-    filteredCategories = categories?.toList() ?? [];
-    setState(() {});
+    _filterCategories();
   }
 
   Future<void> _getCategoryTags() async {
@@ -240,9 +251,8 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
       }
     } catch (e) {
       if (mounted) Navigator.of(context).pop();
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Error fetching media: $e')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Error fetching media: $e')));
     }
   }
 }

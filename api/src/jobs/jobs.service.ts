@@ -5,7 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { access, readdir, rm, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MediaItem } from 'src/media-item/entities/media-item.entity';
-import { In, Repository } from 'typeorm';
+import { In, LessThan, Repository } from 'typeorm';
 
 /**
  * If a larger share than this looks orphaned, the upload directory or database
@@ -23,6 +23,11 @@ export class JobsService {
         private configService: ConfigService,
     ) {}
 
+    @Cron(CronExpression.EVERY_DAY_AT_6AM)
+    async handleScheduledTrashCleanup() {
+        await this.deleteExpiredTrash();
+    }
+
     @Cron(CronExpression.EVERY_DAY_AT_7AM)
     async handleScheduledOrphanCleanup() {
         this.logger.log('Running scheduled scan for orphaned media items...');
@@ -33,6 +38,39 @@ export class JobsService {
     async handleScheduledOrphanFileCleanup() {
         this.logger.log('Running scheduled scan for orphaned files...');
         await this.cleanupOrphanedFiles();
+    }
+
+    /**
+     * Fully deletes media items that have been in the trash for longer than
+     * TRASH_RETENTION_DAYS. Does nothing when that is 0.
+     */
+    async deleteExpiredTrash(): Promise<{ count: number }> {
+        const days = this.configService.get<number>('TRASH_RETENTION_DAYS')!;
+        if (!(days > 0)) return { count: 0 };
+
+        const expiry = LessThan(new Date(Date.now() - days * 86_400_000));
+        const expiredItems = await this.mediaItemRepository.find({
+            select: { id: true, extension: true },
+            where: { recycledAt: expiry },
+        });
+
+        let count = 0;
+        for (const { id, extension } of expiredItems) {
+            // Check the date again, in case the item has just been restored.
+            const { affected } = await this.mediaItemRepository.delete({
+                id,
+                recycledAt: expiry,
+            });
+            if (!affected) continue;
+
+            await this.removeFileAndRemnants(`${id}.${extension}`);
+            count++;
+        }
+
+        this.logger.log(
+            `Deleted ${count} media items that were in the trash for over ${days} days.`,
+        );
+        return { count };
     }
 
     /**

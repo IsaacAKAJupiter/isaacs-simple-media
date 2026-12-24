@@ -15,6 +15,7 @@ import { stat, unlink } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Category } from 'src/category/entities/category.entity';
+import { hideRecycled } from 'src/category/hide-recycled';
 import { JobsService } from 'src/jobs/jobs.service';
 import { IsNull, Not, Repository } from 'typeorm';
 import { MediaItem } from './entities/media-item.entity';
@@ -57,8 +58,8 @@ export class MediaItemService implements OnApplicationBootstrap {
             .getMany();
     }
 
-    findAll(includeRecycled: boolean = false): Promise<MediaItem[]> {
-        return this.mediaItemRepository.find({
+    async findAll(includeRecycled: boolean = false): Promise<MediaItem[]> {
+        const items = await this.mediaItemRepository.find({
             where: includeRecycled ? {} : { recycledAt: IsNull() },
             relations: {
                 categories: {
@@ -66,10 +67,18 @@ export class MediaItemService implements OnApplicationBootstrap {
                 },
             },
         });
+        for (const item of items) item.categories.forEach(hideRecycled);
+        return items;
     }
 
-    recycledMediaItems(): Promise<MediaItem[]> {
-        return this.mediaItemRepository.findBy({ recycledAt: Not(IsNull()) });
+    async recycledMediaItems(): Promise<MediaItem[]> {
+        const items = await this.mediaItemRepository.find({
+            where: { recycledAt: Not(IsNull()) },
+            relations: { categories: { thumbnail: true } },
+            order: { recycledAt: 'DESC' },
+        });
+        for (const item of items) item.categories.forEach(hideRecycled);
+        return items;
     }
 
     async remove(id: string) {
@@ -155,6 +164,14 @@ export class MediaItemService implements OnApplicationBootstrap {
             const existingItem = await this.mediaItemRepository.findOneBy({
                 contentHash,
             });
+            if (existingItem?.recycledAt) {
+                const mediaItem = await this.restoreFromUpload(
+                    existingItem.id,
+                    options.categoryID,
+                );
+                await unlink(options.file.path);
+                return { result: 'success', mediaItem };
+            }
             if (existingItem) {
                 if (options.deleteOnFail) await unlink(options.file.path);
                 return { result: 'duplicate' };
@@ -256,6 +273,22 @@ export class MediaItemService implements OnApplicationBootstrap {
 
         mediaItem.recycledAt = null;
         return this.mediaItemRepository.save(mediaItem);
+    }
+
+    /**
+     * Restores a recycled item because the same file was uploaded again, and adds
+     * it to the category it was uploaded to.
+     */
+    private async restoreFromUpload(id: string, categoryID?: string) {
+        const mediaItem = await this.unRecycle(id);
+        if (!categoryID) return mediaItem;
+
+        const alreadyInCategory = await this.mediaItemRepository.existsBy({
+            id,
+            categories: { id: categoryID },
+        });
+        if (!alreadyInCategory) await this.addToCategory(id, categoryID);
+        return mediaItem;
     }
 
     async createFromFilePath(filePath: string) {

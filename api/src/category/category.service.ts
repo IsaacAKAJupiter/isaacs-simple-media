@@ -7,6 +7,7 @@ import { AddCategoryTagDto } from './dto/add-category-tag.dto';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { Category } from './entities/category.entity';
+import { hideRecycled } from './hide-recycled';
 
 @Injectable()
 export class CategoryService {
@@ -36,8 +37,8 @@ export class CategoryService {
         return category;
     }
 
-    findAll() {
-        return this.categoryRepository.find({
+    async findAll() {
+        const categories = await this.categoryRepository.find({
             relations: {
                 mediaItems: {
                     categories: {
@@ -48,6 +49,7 @@ export class CategoryService {
                 tags: true,
             },
         });
+        return categories.map(hideRecycled);
     }
 
     async findOne(id: string) {
@@ -65,6 +67,7 @@ export class CategoryService {
         });
         if (!category) return null;
 
+        hideRecycled(category);
         return {
             ...category,
             mediaItems: category.mediaItems.sort((a, b) => b.views - a.views),
@@ -88,7 +91,7 @@ export class CategoryService {
     }
 
     async addTag(id: string, addCategoryTagDto: AddCategoryTagDto) {
-        const category = await this.findOne(id);
+        const category = await this.findOneWithTags(id);
         if (!category) return null;
 
         const tag = await this.categoryTagRepository.findOneBy({
@@ -98,11 +101,11 @@ export class CategoryService {
 
         category.tags.push(tag);
         await this.categoryRepository.save(category);
-        return category;
+        return this.findOne(id);
     }
 
     async removeTag(id: string, tagID: number) {
-        const category = await this.findOne(id);
+        const category = await this.findOneWithTags(id);
         if (!category) return null;
 
         const tag = await this.categoryTagRepository.findOneBy({
@@ -110,8 +113,19 @@ export class CategoryService {
         });
         if (!tag) return null;
 
-        category.tags = (category.tags ?? []).filter((tag) => tag.id !== tagID);
+        category.tags = category.tags.filter((tag) => tag.id !== tagID);
         await this.categoryRepository.save(category);
-        return category;
+        return this.findOne(id);
+    }
+
+    /**
+     * Loads a category to change its tags. Its media items are left out, so that
+     * saving it can't change which items it contains.
+     */
+    private findOneWithTags(id: string) {
+        return this.categoryRepository.findOne({
+            where: { id },
+            relations: { tags: true },
+        });
     }
 }

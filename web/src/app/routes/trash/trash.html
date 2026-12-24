@@ -1,0 +1,84 @@
+@let items = this.items();
+@let checkedIDs = this.checkedIDs();
+<div class="p-4">
+  <button
+    [routerLink]="'/categories'"
+    class="cursor-pointer bg-primary hover:bg-primary-200 text-white font-bold py-2 px-4 rounded mb-4"
+  >
+    Back to Categories
+  </button>
+
+  <div class="flex flex-wrap gap-2 justify-between items-center mb-4">
+    <h2 class="text-2xl font-bold">Trash{{ items ? ' (' + items.length + ')' : '' }}</h2>
+
+    <div class="flex flex-wrap gap-2 items-center">
+      @if (checkedIDs.size > 0) {
+        <p>{{ checkedIDs.size }} selected</p>
+        <button
+          class="cursor-pointer bg-primary hover:bg-primary-200 text-white font-bold py-2 px-4 rounded disabled:opacity-50 disabled:cursor-not-allowed"
+          [disabled]="working()"
+          (click)="restoreChecked()"
+        >
+          Restore
+        </button>
+        <button
+          class="cursor-pointer bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded disabled:opacity-50 disabled:cursor-not-allowed"
+          [disabled]="working()"
+          (click)="deleteChecked()"
+        >
+          Delete Forever
+        </button>
+      } @else if (items && items.length > 0) {
+        <button
+          class="cursor-pointer bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded disabled:opacity-50 disabled:cursor-not-allowed"
+          [disabled]="working()"
+          (click)="emptyTrash()"
+        >
+          Empty Trash
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (loadFailed()) {
+    <p>Failed loading the trash.</p>
+  } @else if (!items) {
+    <p>Loading...</p>
+  } @else {
+    <ul class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-1">
+      @for (item of items; track item.id) {
+        <li class="relative aspect-square">
+          <button class="cursor-pointer w-full h-full" (click)="viewedItem.set(item)">
+            <img
+              [src]="imgSrc(item)"
+              [alt]="item.fileName"
+              class="w-full h-full object-cover"
+              [class.opacity-50]="checkedIDs.has(item.id)"
+              loading="lazy"
+            />
+          </button>
+          <input
+            type="checkbox"
+            class="absolute top-2 left-2 rounded w-6 h-6"
+            [attr.aria-label]="'Select ' + item.fileName"
+            [checked]="checkedIDs.has(item.id)"
+            [disabled]="working()"
+            (change)="toggleChecked(item.id)"
+          />
+          @if (isVideo(item)) {
+            <span
+              class="absolute top-2 right-2 px-1 text-xs text-white bg-black/65 rounded pointer-events-none"
+              >Video</span
+            >
+          }
+        </li>
+      } @empty {
+        <li class="col-span-full">Trash is empty.</li>
+      }
+    </ul>
+  }
+</div>
+
+@if (viewedItem(); as viewedItem) {
+  <app-media-viewer [mediaItem]="viewedItem" (close)="this.viewedItem.set(null)"></app-media-viewer>
+}

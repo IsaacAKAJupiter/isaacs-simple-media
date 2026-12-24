@@ -12,12 +12,23 @@ class MediaViewerRoute extends StatefulWidget {
     required this.initialIndex,
     this.ignoreIncrementViews = false,
     this.showCategoryInfo = false,
+    this.allowTrash = true,
+    this.onTrashed,
+    this.onRestored,
   });
 
   final List<MediaItemDto> mediaItems;
   final int initialIndex;
   final bool ignoreIncrementViews;
   final bool showCategoryInfo;
+  final bool allowTrash;
+
+  /// Called with the item ID after it has been moved to the trash.
+  final void Function(String id)? onTrashed;
+
+  /// Called with the item ID after a move to the trash has been undone. This
+  /// can happen after the viewer has closed.
+  final void Function(String id)? onRestored;
 
   @override
   State<MediaViewerRoute> createState() => _MediaViewerRouteState();
@@ -28,6 +39,8 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
   late int _currentIndex;
   bool _isZoomed = false;
   bool _showUI = true;
+  bool _isTrashing = false;
+  late final List<MediaItemDto> _mediaItems = List.of(widget.mediaItems);
 
   final mediaItemsApi = MediaItemApi(ApiConfig.dio(), standardSerializers);
 
@@ -55,7 +68,11 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
 
   @override
   Widget build(BuildContext context) {
-    final currentItem = widget.mediaItems[_currentIndex];
+    // The list is only empty while the viewer closes after its last item has
+    // been moved to the trash.
+    if (_mediaItems.isEmpty) return const ColoredBox(color: Colors.black);
+
+    final currentItem = _mediaItems[_currentIndex];
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -77,7 +94,7 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
                   ? const NeverScrollableScrollPhysics()
                   : const AlwaysScrollableScrollPhysics(),
               controller: _pageController,
-              itemCount: widget.mediaItems.length,
+              itemCount: _mediaItems.length,
               onPageChanged: (index) {
                 setState(() {
                   _currentIndex = index;
@@ -86,7 +103,7 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
                 _incrementMediaItemViews(index);
               },
               itemBuilder: (context, index) {
-                final item = widget.mediaItems[index];
+                final item = _mediaItems[index];
                 final isVideo = item.mediaType.startsWith('video/');
 
                 if (isVideo) {
@@ -102,6 +119,7 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
                   final imageUrl =
                       '${ApiConfig.baseUrl}/static/${item.id}.${item.extension_}';
                   return PhotoView(
+                    key: ValueKey('${item.id}_$index'),
                     imageProvider: CachedNetworkImageProvider(imageUrl),
                     minScale: PhotoViewComputedScale.contained,
                     maxScale: PhotoViewComputedScale.covered * 2,
@@ -183,7 +201,18 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          if (widget.allowTrash)
+            IconButton(
+              tooltip: 'Move to trash',
+              icon: const Icon(
+                Icons.delete_outline,
+                color: Colors.white,
+                size: 28,
+              ),
+              onPressed: _isTrashing ? null : _trashCurrentItem,
+            ),
           IconButton(
+            tooltip: 'Close',
             icon: const Icon(Icons.close, color: Colors.white, size: 28),
             onPressed: () => Navigator.of(context).pop(),
           ),
@@ -224,13 +253,101 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
 
   Future<void> _incrementMediaItemViews(int index) async {
     if (widget.ignoreIncrementViews) return;
-    if (index < 0 || index >= widget.mediaItems.length) return;
+    if (index < 0 || index >= _mediaItems.length) return;
 
-    final item = widget.mediaItems[index];
+    final item = _mediaItems[index];
     try {
       await mediaItemsApi.incrementViews(id: item.id);
     } catch (e) {
       debugPrint('Error incrementing views for ${item.id}: $e');
     }
+  }
+
+  Future<void> _trashCurrentItem() async {
+    final item = _mediaItems[_currentIndex];
+    final messenger = ScaffoldMessenger.of(context);
+    final onRestored = widget.onRestored;
+
+    setState(() => _isTrashing = true);
+    try {
+      await mediaItemsApi.recycleMediaItem(id: item.id);
+    } catch (e) {
+      debugPrint('Error moving ${item.id} to trash: $e');
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Failed moving item to trash.')),
+      );
+      if (mounted) setState(() => _isTrashing = false);
+      return;
+    }
+
+    widget.onTrashed?.call(item.id);
+    final index = _mediaItems.indexOf(item);
+    if (mounted) _removeItemAt(index);
+
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: const Text('Moved to trash.'),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () async {
+            try {
+              await mediaItemsApi.unRecycleMediaItem(id: item.id);
+            } catch (e) {
+              debugPrint('Error restoring ${item.id}: $e');
+              messenger.showSnackBar(
+                const SnackBar(content: Text('Failed restoring item.')),
+              );
+              return;
+            }
+
+            onRestored?.call(item.id);
+            if (mounted && _mediaItems.isNotEmpty) _insertItem(index, item);
+          },
+        ),
+      ),
+    );
+  }
+
+  void _removeItemAt(int index) {
+    if (_mediaItems.length == 1) {
+      setState(_mediaItems.clear);
+      Navigator.of(context).pop();
+      return;
+    }
+
+    final wasCurrent = index == _currentIndex;
+    setState(() {
+      _mediaItems.removeAt(index);
+      if (index < _currentIndex || _currentIndex >= _mediaItems.length) {
+        _currentIndex--;
+      }
+      _isTrashing = false;
+      _isZoomed = false;
+    });
+    _syncPage();
+    if (wasCurrent) _incrementMediaItemViews(_currentIndex);
+  }
+
+  void _insertItem(int index, MediaItemDto item) {
+    setState(() {
+      _currentIndex = index.clamp(0, _mediaItems.length);
+      _mediaItems.insert(_currentIndex, item);
+      _isZoomed = false;
+    });
+    _syncPage();
+  }
+
+  /// Moves the page view to the current index once it has been laid out with the
+  /// changed list.
+  void _syncPage() {
+    final index = _currentIndex;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_pageController.hasClients) return;
+      if (_pageController.page?.round() != index) {
+        _pageController.jumpToPage(index);
+      }
+    });
   }
 }

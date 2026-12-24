@@ -12,7 +12,6 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { AxiosResponse } from 'axios';
 import type ImagesLoaded from 'imagesloaded';
 import type Masonry from 'masonry-layout';
 import { Subscription } from 'rxjs';
@@ -164,38 +163,25 @@ export class Category implements OnDestroy {
     this.tags.set(response.data);
   }
 
-  async deleteMedia() {
+  async trashMedia() {
     if (!this.mediaItemApi) return;
 
     const items = this.checkedMediaItems();
     if (items.size < 1) return;
 
-    if (!confirm('Are you sure you want to delete these media items?')) return;
-
-    const deleteResults = await Promise.allSettled(
-      Array.from(items).map(async (i) => ({
-        id: i,
-        result: await this.mediaItemApi!.deleteItem(i),
-      })),
+    const results = await Promise.allSettled(
+      Array.from(items).map(async (id) => {
+        await this.mediaItemApi!.recycleMediaItem(id);
+        return id;
+      }),
     );
-    const successIDs = new Set(
-      deleteResults
-        .filter(
-          (
-            i,
-          ): i is PromiseFulfilledResult<{
-            id: string;
-            result: AxiosResponse<void, any>;
-          }> => i.status === 'fulfilled' && i.value.result.status === 200,
-        )
-        .map((i) => i.value.id),
-    );
-    const failedAmount = deleteResults.length - successIDs.size;
+    const trashedIDs = new Set(results.filter((r) => r.status === 'fulfilled').map((r) => r.value));
+    const failedAmount = results.length - trashedIDs.size;
     if (failedAmount > 0) {
-      alert(`Failed deleting ${failedAmount} items.`);
+      alert(`Failed moving ${failedAmount} items to the trash.`);
     }
 
-    this.mediaItems.update((i) => (i ?? []).filter((mi) => !successIDs.has(mi.id)));
+    this.mediaItems.update((i) => (i ?? []).filter((mi) => !trashedIDs.has(mi.id)));
     this.checkedMediaItems.set(new Set());
   }
 

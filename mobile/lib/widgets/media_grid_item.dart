@@ -4,10 +4,18 @@ import 'package:isaacs_simple_media_mobile/api_config.dart';
 import 'package:openapi/openapi.dart';
 
 class MediaGridItem extends StatefulWidget {
-  const MediaGridItem({super.key, required this.item, required this.onTap});
+  const MediaGridItem({
+    super.key,
+    required this.item,
+    required this.onTap,
+    this.onLongPress,
+    this.selected = false,
+  });
 
   final MediaItemDto item;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final bool selected;
 
   @override
   State<MediaGridItem> createState() => _MediaGridItemState();
@@ -30,6 +38,7 @@ class _MediaGridItemState extends State<MediaGridItem>
 
     return GestureDetector(
       onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
       child: GridTile(
         child: Stack(
           fit: StackFit.expand,
@@ -56,6 +65,16 @@ class _MediaGridItemState extends State<MediaGridItem>
                     color: Colors.white,
                     size: 16,
                   ),
+                ),
+              ),
+            if (widget.selected)
+              Container(
+                color: Colors.black.withValues(alpha: 0.5),
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.check_circle,
+                  color: Colors.white,
+                  size: 40,
                 ),
               ),
           ],

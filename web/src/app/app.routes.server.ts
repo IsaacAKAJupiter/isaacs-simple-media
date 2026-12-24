@@ -5,5 +5,6 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'categories', renderMode: RenderMode.Server },
   { path: 'category/:id', renderMode: RenderMode.Server },
   { path: 'uncategorised', renderMode: RenderMode.Server },
+  { path: 'trash', renderMode: RenderMode.Server },
   { path: '**', renderMode: RenderMode.Server },
 ];

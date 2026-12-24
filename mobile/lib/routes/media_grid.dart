@@ -16,6 +16,7 @@ class MediaGridRoute extends StatefulWidget {
 
 class _MediaGridRouteState extends State<MediaGridRoute> {
   late Future<List<MediaItemDto>> futureMediaItems;
+  final Set<String> _trashedIDs = {};
 
   final categoriesApi = CategoriesApi(ApiConfig.dio(), standardSerializers);
   final mediaItemsApi = MediaItemApi(ApiConfig.dio(), standardSerializers);
@@ -43,11 +44,12 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
       body: FutureBuilder<List<MediaItemDto>>(
         future: futureMediaItems,
         builder: (context, snapshot) {
+          final items = _withoutTrashed(snapshot.data ?? []);
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           } else if (snapshot.hasError) {
             return Center(child: Text('Error: ${snapshot.error}'));
-          } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
+          } else if (items.isEmpty) {
             return const Center(child: Text('No media items found.'));
           } else {
             return GridView.builder(
@@ -56,14 +58,14 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
                 crossAxisSpacing: 4,
                 mainAxisSpacing: 4,
               ),
-              itemCount: snapshot.data!.length,
+              itemCount: items.length,
               itemBuilder: (context, index) {
-                final item = snapshot.data![index];
+                final item = items[index];
                 return MediaGridItem(
                   key: ValueKey(item.id),
                   item: item,
                   onTap: () {
-                    _viewMediaItem(context, snapshot, index);
+                    _viewMediaItem(context, items, index);
                   },
                 );
               },
@@ -76,7 +78,7 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
 
   void _viewMediaItem(
     BuildContext context,
-    AsyncSnapshot<List<MediaItemDto>> snapshot,
+    List<MediaItemDto> items,
     int index,
   ) {
     showGeneralDialog(
@@ -85,9 +87,11 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
       fullscreenDialog: true,
       pageBuilder: (_, _, _) {
         return MediaViewerRoute(
-          mediaItems: snapshot.data!,
+          mediaItems: items,
           initialIndex: index,
           showCategoryInfo: true,
+          onTrashed: _onTrashed,
+          onRestored: _onRestored,
         );
       },
       transitionBuilder: (ctx, a1, a2, child) {
@@ -98,9 +102,9 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
   }
 
   void _shuffle() async {
-    final items = await futureMediaItems;
+    final items = _withoutTrashed(await futureMediaItems);
     if (items.isEmpty || !mounted) return;
-    final shuffledItems = List<MediaItemDto>.from(items)..shuffle();
+    final shuffledItems = items..shuffle();
 
     showGeneralDialog(
       context: context,
@@ -112,6 +116,8 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
           initialIndex: 0,
           ignoreIncrementViews: true,
           showCategoryInfo: true,
+          onTrashed: _onTrashed,
+          onRestored: _onRestored,
         );
       },
       transitionBuilder: (ctx, a1, a2, child) {
@@ -119,6 +125,18 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
       },
       transitionDuration: const Duration(milliseconds: 200),
     );
+  }
+
+  List<MediaItemDto> _withoutTrashed(List<MediaItemDto> items) {
+    return items.where((item) => !_trashedIDs.contains(item.id)).toList();
+  }
+
+  void _onTrashed(String id) {
+    if (mounted) setState(() => _trashedIDs.add(id));
+  }
+
+  void _onRestored(String id) {
+    if (mounted) setState(() => _trashedIDs.remove(id));
   }
 
   Future<List<MediaItemDto>> _getCategoryMediaItems(String id) async {

@@ -5,12 +5,6 @@ import { join } from 'node:path';
 import { In } from 'typeorm';
 import { JobsService } from './jobs.service';
 
-jest.mock(
-    'src/media-item/entities/media-item.entity',
-    () => ({ MediaItem: class {} }),
-    { virtual: true },
-);
-
 describe('JobsService', () => {
     let root: string;
     let uploadDirectory: string;

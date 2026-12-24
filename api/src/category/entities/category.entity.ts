@@ -30,7 +30,7 @@ export class Category {
         onDelete: 'SET NULL',
     })
     @JoinColumn({ name: 'thumbnail_media_id' })
-    thumbnail!: MediaItem;
+    thumbnail!: MediaItem | null;
 
     @CreateDateColumn({ name: 'created_at' })
     @Index()

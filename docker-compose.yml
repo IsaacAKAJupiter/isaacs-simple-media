@@ -16,6 +16,7 @@ services:
             - DATABASE_PATH=/data/ism.db
             - UPLOAD_DIRECTORY=/upload
             - IMPORT_DIRECTORY=/import
+            - TRASH_RETENTION_DAYS=0 # Days before items in the trash are deleted forever. 0 keeps them until you delete them.
             - REDIS_HOST=valkey
             - REDIS_PORT=6379
             - REDIS_KEY_PREFIX=ism
