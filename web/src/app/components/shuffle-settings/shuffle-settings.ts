@@ -32,6 +32,7 @@ export class ShuffleSettings {
 
   readonly order = signal<Settings['order']>('random');
   readonly media = signal<Settings['media']>(null);
+  readonly favourites = signal(false);
   readonly categoryChoices = signal<ReadonlyMap<string, Choice>>(new Map());
   readonly tagChoices = signal<ReadonlyMap<number, Choice>>(new Map());
 
@@ -61,6 +62,7 @@ export class ShuffleSettings {
     this.shuffleService.save({
       order: this.order(),
       media: this.media(),
+      favourites: this.favourites(),
       includeCategories: pick(categoryIDs, this.categoryChoices(), 'include'),
       excludeCategories: pick(categoryIDs, this.categoryChoices(), 'exclude'),
       includeTags: pick(tagIDs, this.tagChoices(), 'include'),
@@ -95,6 +97,7 @@ export class ShuffleSettings {
       ]);
     this.order.set(settings.order);
     this.media.set(settings.media);
+    this.favourites.set(settings.favourites);
     this.categoryChoices.set(choices(settings.includeCategories, settings.excludeCategories));
     this.tagChoices.set(choices(settings.includeTags, settings.excludeTags));
   }

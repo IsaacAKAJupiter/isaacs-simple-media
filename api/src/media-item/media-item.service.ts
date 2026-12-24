@@ -65,6 +65,23 @@ export class MediaItemService implements OnApplicationBootstrap {
             .getMany();
     }
 
+    async favourites(): Promise<MediaItem[]> {
+        const items = await this.mediaItemRepository.find({
+            where: { favourite: true, recycledAt: IsNull() },
+            relations: { categories: { thumbnail: true } },
+            order: { views: 'DESC' },
+        });
+        for (const item of items) item.categories.forEach(hideRecycled);
+        return items;
+    }
+
+    async setFavourite(id: string, favourite: boolean): Promise<void> {
+        const { affected } = await this.mediaItemRepository.update(id, {
+            favourite,
+        });
+        if (!affected) throw new NotFoundException('No item.');
+    }
+
     async findAll(includeRecycled: boolean = false): Promise<MediaItem[]> {
         const items = await this.mediaItemRepository.find({
             where: includeRecycled ? {} : { recycledAt: IsNull() },
@@ -96,6 +113,8 @@ export class MediaItemService implements OnApplicationBootstrap {
             !!options.includeTags?.length;
 
         const items = (await this.findAll()).filter((item) => {
+            if (options.favourites && !item.favourite) return false;
+
             const isVideo = item.mediaType.startsWith('video/');
             if (options.media === ShuffleMedia.Images && isVideo) return false;
             if (options.media === ShuffleMedia.Videos && !isVideo) return false;

@@ -42,6 +42,7 @@ class _ShuffleSettingsSheetState extends State<ShuffleSettingsSheet> {
 
   late String _order;
   late String? _mediaType;
+  late bool _favourites;
   late Map<String, _Choice> _categoryChoices;
   late Map<num, _Choice> _tagChoices;
 
@@ -54,6 +55,7 @@ class _ShuffleSettingsSheetState extends State<ShuffleSettingsSheet> {
   void _show(ShuffleSettings settings) {
     _order = settings.order;
     _mediaType = settings.media;
+    _favourites = settings.favourites;
     _categoryChoices = {
       for (final id in settings.includeCategories) id: _Choice.include,
       for (final id in settings.excludeCategories) id: _Choice.exclude,
@@ -78,6 +80,7 @@ class _ShuffleSettingsSheetState extends State<ShuffleSettingsSheet> {
       ShuffleSettings(
         order: _order,
         media: _mediaType,
+        favourites: _favourites,
         includeCategories: pick(_categories, _categoryChoices, _Choice.include),
         excludeCategories: pick(_categories, _categoryChoices, _Choice.exclude),
         includeTags: pick(_tags, _tagChoices, _Choice.include),
@@ -112,6 +115,12 @@ class _ShuffleSettingsSheetState extends State<ShuffleSettingsSheet> {
                     _media,
                     _mediaType,
                     (value) => _mediaType = value,
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Favourites only'),
+                    value: _favourites,
+                    onChanged: (value) => setState(() => _favourites = value),
                   ),
                   const SizedBox(height: 12),
                   const Text(

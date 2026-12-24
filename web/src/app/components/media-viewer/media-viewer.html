@@ -9,8 +9,32 @@
         &times;
       </button>
 
-      @if (items().length > 1) {
-        <div class="absolute top-4 right-16 z-20 flex items-center gap-2">
+      <div class="absolute top-4 right-16 z-20 flex items-center gap-2">
+        <button
+          (click)="toggleFavourite()"
+          aria-label="Favourite"
+          [attr.aria-pressed]="favourite()"
+          class="cursor-pointer p-2 bg-black/40 hover:bg-black/70 rounded-full"
+          [class]="favourite() ? 'text-red-500' : 'text-white'"
+        >
+          <!-- Tabler icon: heart -->
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+            class="h-6 w-6"
+            [attr.fill]="favourite() ? 'currentColor' : 'none'"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+          >
+            <path
+              d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"
+            />
+          </svg>
+        </button>
+        @if (items().length > 1) {
           <button
             (click)="togglePlaying()"
             [attr.aria-label]="playing() ? 'Pause slideshow' : 'Play slideshow'"
@@ -52,12 +76,12 @@
               </option>
             }
           </select>
-        </div>
-      }
+        }
+      </div>
 
       @if (showCategories()) {
         <p
-          class="absolute top-4 left-4 right-48 z-20 text-white text-lg font-bold truncate drop-shadow-lg pointer-events-none"
+          class="absolute top-4 left-4 right-60 z-20 text-white text-lg font-bold truncate drop-shadow-lg pointer-events-none"
         >
           {{ categoryNames() }}
         </p>

@@ -47,6 +47,9 @@ export class MediaItem {
     @Index()
     views!: number;
 
+    @Column({ type: 'boolean', default: false })
+    favourite!: boolean;
+
     @ManyToMany(() => Category, (category) => category.mediaItems)
     categories!: Category[];
 }

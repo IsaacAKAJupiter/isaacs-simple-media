@@ -28,6 +28,8 @@ class _$MediaItemDto extends MediaItemDto {
   @override
   final num views;
   @override
+  final bool? favourite;
+  @override
   final BuiltList<CategoryDto> categories;
 
   factory _$MediaItemDto([void Function(MediaItemDtoBuilder)? updates]) =>
@@ -44,6 +46,7 @@ class _$MediaItemDto extends MediaItemDto {
       required this.createdAt,
       this.recycledAt,
       required this.views,
+      this.favourite,
       required this.categories})
       : super._();
   @override
@@ -66,7 +69,8 @@ class _$MediaItemDto extends MediaItemDto {
         thumbnailPath == other.thumbnailPath &&
         createdAt == other.createdAt &&
         recycledAt == other.recycledAt &&
-        views == other.views;
+        views == other.views &&
+        favourite == other.favourite;
   }
 
   @override
@@ -82,6 +86,7 @@ class _$MediaItemDto extends MediaItemDto {
     _$hash = $jc(_$hash, createdAt.hashCode);
     _$hash = $jc(_$hash, recycledAt.hashCode);
     _$hash = $jc(_$hash, views.hashCode);
+    _$hash = $jc(_$hash, favourite.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -98,7 +103,8 @@ class _$MediaItemDto extends MediaItemDto {
           ..add('thumbnailPath', thumbnailPath)
           ..add('createdAt', createdAt)
           ..add('recycledAt', recycledAt)
-          ..add('views', views))
+          ..add('views', views)
+          ..add('favourite', favourite))
         .toString();
   }
 }
@@ -148,6 +154,10 @@ class MediaItemDtoBuilder
   num? get views => _$this._views;
   set views(num? views) => _$this._views = views;
 
+  bool? _favourite;
+  bool? get favourite => _$this._favourite;
+  set favourite(bool? favourite) => _$this._favourite = favourite;
+
   ListBuilder<CategoryDto>? _categories;
   ListBuilder<CategoryDto> get categories =>
       _$this._categories ??= ListBuilder<CategoryDto>();
@@ -171,6 +181,7 @@ class MediaItemDtoBuilder
       _createdAt = $v.createdAt;
       _recycledAt = $v.recycledAt;
       _views = $v.views;
+      _favourite = $v.favourite;
       _categories = $v.categories.toBuilder();
       _$v = null;
     }
@@ -210,6 +221,7 @@ class MediaItemDtoBuilder
           recycledAt: recycledAt,
           views: BuiltValueNullFieldError.checkNotNull(
               views, r'MediaItemDto', 'views'),
+          favourite: favourite,
           categories: _categories?.build() ?? BuiltList<CategoryDto>(),
         );
     replace(_$result);

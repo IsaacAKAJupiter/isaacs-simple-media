@@ -21,6 +21,7 @@ void main() {
   /// The categories of each item, as the server has them.
   late Map<String, Set<String>> items;
   late Set<String> trash;
+  late Set<String> favourites;
   late List<String> categories;
   late List<String> thumbnails;
   final failingIDs = <String>{};
@@ -61,6 +62,7 @@ void main() {
     'createdAt': _date,
     'recycledAt': null,
     'views': 0,
+    'favourite': favourites.contains(id),
     'categories': [for (final c in items[id]!) categoryJson(c)],
   };
 
@@ -86,8 +88,19 @@ void main() {
           for (final item in visible)
             if (items[item]!.isEmpty) itemJson(item),
         ];
+      case ('GET', ['media-item', 'favourites']):
+        return [
+          for (final item in visible)
+            if (favourites.contains(item)) itemJson(item),
+        ];
       case (_, ['media-item', final id, _]) when failingIDs.contains(id):
         return null;
+      case ('PUT', ['media-item', final id, 'favourite']):
+        favourites.add(id);
+        return <String, Object>{};
+      case ('DELETE', ['media-item', final id, 'favourite']):
+        favourites.remove(id);
+        return <String, Object>{};
       case ('PATCH', ['media-item', final id, 'recycle']):
         trash.add(id);
         return itemJson(id);
@@ -115,6 +128,7 @@ void main() {
       'loose3': {},
     };
     trash = {};
+    favourites = {'one', 'loose1'};
     categories = ['a', 'b', 'c'];
     thumbnails = [];
     failingIDs.clear();
@@ -334,5 +348,65 @@ void main() {
       await openGrid(tester, 'a');
       expect(find.text('Quick sort'), findsNothing);
     });
+  });
+
+  Future<void> openFavourites(WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MediaGridRoute(favourites: true, title: 'Favourites'),
+      ),
+    );
+    await settle(tester);
+  }
+
+  testApp('takes an item out of the favourites from the viewer', (
+    tester,
+  ) async {
+    await openFavourites(tester);
+    expect(find.byType(MediaGridItem), findsNWidgets(2));
+    expect(find.text('Quick sort'), findsNothing);
+
+    await tap(tester, gridItem('one'));
+    await tap(tester, find.byTooltip('Remove from favourites'));
+    expect(favourites, {'loose1'});
+    await tap(tester, find.byTooltip('Add to favourites'));
+    expect(favourites, {'one', 'loose1'});
+    await tap(tester, find.byTooltip('Remove from favourites'));
+
+    await tap(tester, find.byTooltip('Close'));
+    expect(gridItem('one'), findsNothing);
+    expect(gridItem('loose1'), findsOneWidget);
+  });
+
+  testApp('puts the heart back when changing it fails', (tester) async {
+    failingIDs.add('one');
+    await openFavourites(tester);
+    await tap(tester, gridItem('one'));
+    await tap(tester, find.byTooltip('Remove from favourites'));
+    expect(find.byTooltip('Remove from favourites'), findsOneWidget);
+    expect(find.text('Failed changing the favourite.'), findsWidgets);
+    expect(favourites, contains('one'));
+  });
+
+  testApp('adds selected items to the favourites', (tester) async {
+    await openGrid(tester, 'a');
+    await tester.longPress(gridItem('two'));
+    await settle(tester);
+    await tap(tester, gridItem('three'));
+    await tap(tester, find.byTooltip('More actions'));
+    await tap(tester, find.text('Add to favourites'));
+    expect(favourites, {'one', 'two', 'three', 'loose1'});
+    expect(find.byType(MediaGridItem), findsNWidgets(3));
+  });
+
+  testApp('adds a favourite to a category without moving it', (tester) async {
+    await openFavourites(tester);
+    await tester.longPress(gridItem('one'));
+    await settle(tester);
+    await tap(tester, find.byTooltip('More actions'));
+    await tap(tester, find.text('Add to category'));
+    await tap(tester, find.text('Category b'));
+    expect(items['one'], {'a', 'b'});
+    expect(gridItem('one'), findsOneWidget);
   });
 }

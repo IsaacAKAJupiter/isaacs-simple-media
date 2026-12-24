@@ -10,10 +10,12 @@ import {
     NotFoundException,
     Param,
     ParseArrayPipe,
+    ParseBoolPipe,
     ParseEnumPipe,
     ParseUUIDPipe,
     Patch,
     Post,
+    Put,
     Query,
     UnsupportedMediaTypeException,
     UploadedFile,
@@ -70,6 +72,16 @@ export class MediaItemController {
         return this.mediaService.uncategorisedMediaItems();
     }
 
+    @Get('favourites')
+    @ApiOperation({ summary: 'Get all media items that are favourites.' })
+    @ApiOkResponse({
+        description: 'A list of media items.',
+        type: [MediaItemDto],
+    })
+    favouriteMediaItems() {
+        return this.mediaService.favourites();
+    }
+
     @Get('recycled')
     @ApiOperation({
         summary: 'Get all media items that are in the trash.',
@@ -120,6 +132,12 @@ export class MediaItemController {
         type: String,
         description: 'Comma-separated category tag IDs.',
     })
+    @ApiQuery({
+        name: 'favourites',
+        required: false,
+        type: Boolean,
+        description: 'Whether to only return favourites.',
+    })
     @ApiOkResponse({
         description: 'A shuffled list of media items.',
         type: [MediaItemDto],
@@ -136,6 +154,8 @@ export class MediaItemController {
         excludeCategories?: string[],
         @Query('includeTags', NumberListPipe) includeTags?: number[],
         @Query('excludeTags', NumberListPipe) excludeTags?: number[],
+        @Query('favourites', new ParseBoolPipe({ optional: true }))
+        favourites?: boolean,
     ) {
         return this.mediaService.shuffle({
             order,
@@ -144,6 +164,7 @@ export class MediaItemController {
             excludeCategories,
             includeTags,
             excludeTags,
+            favourites,
         });
     }
 
@@ -311,6 +332,34 @@ export class MediaItemController {
     @ApiNotFoundResponse({ description: 'Media item not found.' })
     incrementViews(@Param('id', ParseUUIDPipe) id: string) {
         return this.mediaService.incrementViews(id);
+    }
+
+    @Put(':id/favourite')
+    @ApiOperation({ summary: 'Add a media item to the favourites.' })
+    @ApiParam({
+        name: 'id',
+        type: 'string',
+        format: 'uuid',
+        description: 'The UUID of the media item.',
+    })
+    @ApiOkResponse({ description: 'Item is a favourite.' })
+    @ApiNotFoundResponse({ description: 'Media item not found.' })
+    addToFavourites(@Param('id', ParseUUIDPipe) id: string) {
+        return this.mediaService.setFavourite(id, true);
+    }
+
+    @Delete(':id/favourite')
+    @ApiOperation({ summary: 'Remove a media item from the favourites.' })
+    @ApiParam({
+        name: 'id',
+        type: 'string',
+        format: 'uuid',
+        description: 'The UUID of the media item.',
+    })
+    @ApiOkResponse({ description: 'Item is not a favourite.' })
+    @ApiNotFoundResponse({ description: 'Media item not found.' })
+    removeFromFavourites(@Param('id', ParseUUIDPipe) id: string) {
+        return this.mediaService.setFavourite(id, false);
     }
 
     @Patch(':id/recycle')

@@ -100,6 +100,7 @@ void main() {
     await tap(tester, find.byTooltip('Shuffle settings'));
     await tap(tester, find.text('Favour newer'));
     await tap(tester, find.text('Videos only'));
+    await tap(tester, find.text('Favourites only'));
     await tap(tester, chip('CATS'));
     await tap(tester, chip('DOGS'));
     await tap(tester, chip('DOGS'));
@@ -109,7 +110,10 @@ void main() {
     await tap(tester, chip('Uncategorised'));
     await tap(tester, find.text('Save'));
     expect(
-      find.text('Favour newer · Videos only · 2 included · 1 left out'),
+      find.text(
+        'Favour newer · Videos only · Favourites only · 2 included · '
+        '1 left out',
+      ),
       findsOneWidget,
     );
 
@@ -117,6 +121,7 @@ void main() {
     expect(shuffles.single.queryParameters, {
       'order': 'newest',
       'media': 'videos',
+      'favourites': 'true',
       'includeCategories': 'cats',
       'excludeCategories': 'dogs',
       'includeTags': '4',
@@ -125,6 +130,7 @@ void main() {
     final saved = await ShuffleSettings.load();
     expect(saved.order, 'newest');
     expect(saved.media, 'videos');
+    expect(saved.favourites, isTrue);
     expect(saved.includeCategories, ['cats']);
     expect(saved.excludeCategories, ['dogs']);
     expect(saved.includeTags, [4]);

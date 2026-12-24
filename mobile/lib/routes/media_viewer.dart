@@ -15,6 +15,7 @@ class MediaViewerRoute extends StatefulWidget {
     this.allowTrash = true,
     this.onTrashed,
     this.onRestored,
+    this.onFavouriteChanged,
   });
 
   final List<MediaItemDto> mediaItems;
@@ -29,6 +30,10 @@ class MediaViewerRoute extends StatefulWidget {
   /// Called with the item ID after a move to the trash has been undone. This
   /// can happen after the viewer has closed.
   final void Function(String id)? onRestored;
+
+  /// Called with the changed item after it was added to the favourites or
+  /// removed from them.
+  final void Function(MediaItemDto item)? onFavouriteChanged;
 
   @override
   State<MediaViewerRoute> createState() => _MediaViewerRouteState();
@@ -82,6 +87,7 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
               backgroundColor: Colors.transparent,
               elevation: 0,
               iconTheme: const IconThemeData(color: Colors.white),
+              actions: [_buildFavouriteButton(currentItem)],
             )
           : null,
       body: Stack(
@@ -201,6 +207,7 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          _buildFavouriteButton(item),
           if (widget.allowTrash)
             IconButton(
               tooltip: 'Move to trash',
@@ -218,6 +225,19 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildFavouriteButton(MediaItemDto item) {
+    final isFavourite = item.favourite ?? false;
+    return IconButton(
+      tooltip: isFavourite ? 'Remove from favourites' : 'Add to favourites',
+      icon: Icon(
+        isFavourite ? Icons.favorite : Icons.favorite_border,
+        color: isFavourite ? Colors.redAccent : Colors.white,
+        size: 28,
+      ),
+      onPressed: () => _setFavourite(item, !isFavourite),
     );
   }
 
@@ -263,6 +283,40 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
     }
   }
 
+  Future<void> _setFavourite(MediaItemDto item, bool favourite) async {
+    final messenger = ScaffoldMessenger.of(context);
+
+    // Shown right away, and put back if it fails.
+    void show(bool value) {
+      final index = _mediaItems.indexWhere((i) => i.id == item.id);
+      if (!mounted || index < 0) return;
+      setState(() {
+        _mediaItems[index] = _mediaItems[index].rebuild(
+          (b) => b..favourite = value,
+        );
+      });
+    }
+
+    show(favourite);
+    try {
+      if (favourite) {
+        await mediaItemsApi.addToFavourites(id: item.id);
+      } else {
+        await mediaItemsApi.removeFromFavourites(id: item.id);
+      }
+    } catch (e) {
+      debugPrint('Error changing favourite ${item.id}: $e');
+      show(!favourite);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Failed changing the favourite.')),
+      );
+      return;
+    }
+    widget.onFavouriteChanged?.call(
+      item.rebuild((b) => b..favourite = favourite),
+    );
+  }
+
   Future<void> _trashCurrentItem() async {
     final item = _mediaItems[_currentIndex];
     final messenger = ScaffoldMessenger.of(context);
@@ -281,7 +335,8 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
     }
 
     widget.onTrashed?.call(item.id);
-    final index = _mediaItems.indexOf(item);
+    // By ID, as the item may have become a favourite in the meantime.
+    final index = _mediaItems.indexWhere((i) => i.id == item.id);
     if (mounted) _removeItemAt(index);
 
     messenger.clearSnackBars();

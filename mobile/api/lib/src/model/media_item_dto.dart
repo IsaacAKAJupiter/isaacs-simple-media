@@ -24,6 +24,7 @@ part 'media_item_dto.g.dart';
 /// * [createdAt] 
 /// * [recycledAt] - If set, the item is considered in the trash.
 /// * [views] - The number of times this media item has been viewed.
+/// * [favourite] - Whether the media item is one of the favourites.
 /// * [categories] - The categories this media item belongs to.
 @BuiltValue()
 abstract class MediaItemDto implements Built<MediaItemDto, MediaItemDtoBuilder> {
@@ -65,6 +66,10 @@ abstract class MediaItemDto implements Built<MediaItemDto, MediaItemDtoBuilder> 
   /// The number of times this media item has been viewed.
   @BuiltValueField(wireName: r'views')
   num get views;
+
+  /// Whether the media item is one of the favourites.
+  @BuiltValueField(wireName: r'favourite')
+  bool? get favourite;
 
   /// The categories this media item belongs to.
   @BuiltValueField(wireName: r'categories')
@@ -143,6 +148,13 @@ class _$MediaItemDtoSerializer implements PrimitiveSerializer<MediaItemDto> {
       object.views,
       specifiedType: const FullType(num),
     );
+    if (object.favourite != null) {
+      yield r'favourite';
+      yield serializers.serialize(
+        object.favourite,
+        specifiedType: const FullType(bool),
+      );
+    }
     yield r'categories';
     yield serializers.serialize(
       object.categories,
@@ -242,6 +254,13 @@ class _$MediaItemDtoSerializer implements PrimitiveSerializer<MediaItemDto> {
             specifiedType: const FullType(num),
           ) as num;
           result.views = valueDes;
+          break;
+        case r'favourite':
+          final valueDes = serializers.deserialize(
+            value,
+            specifiedType: const FullType(bool),
+          ) as bool;
+          result.favourite = valueDes;
           break;
         case r'categories':
           final valueDes = serializers.deserialize(

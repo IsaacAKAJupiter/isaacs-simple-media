@@ -9,6 +9,7 @@ Future<void> showShuffle(
   required String emptyMessage,
   void Function(String id)? onTrashed,
   void Function(String id)? onRestored,
+  void Function(MediaItemDto item)? onFavouriteChanged,
 }) async {
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
@@ -53,6 +54,7 @@ Future<void> showShuffle(
         showCategoryInfo: true,
         onTrashed: onTrashed,
         onRestored: onRestored,
+        onFavouriteChanged: onFavouriteChanged,
       ),
     ),
   );

@@ -100,7 +100,7 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
                 await _getCategoryTags();
               },
               child: ListView.builder(
-                itemCount: filteredCategories.length + 4,
+                itemCount: filteredCategories.length + 5,
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     return buildTags();
@@ -118,7 +118,15 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
                     return CategoryCard(category: null, onReturn: _refresh);
                   }
 
-                  final category = filteredCategories[index - 4];
+                  if (index == 4) {
+                    return CategoryCard(
+                      category: null,
+                      favourites: true,
+                      onReturn: _refresh,
+                    );
+                  }
+
+                  final category = filteredCategories[index - 5];
                   return CategoryCard(
                     category: category,
                     onReturn: _refresh,

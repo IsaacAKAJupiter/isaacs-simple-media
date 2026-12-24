@@ -16,6 +16,8 @@ export const UNCATEGORISED = 'uncategorised';
 export interface ShuffleOptions {
     order?: ShuffleOrder;
     media?: ShuffleMedia;
+    /** Only shuffles the favourites. */
+    favourites?: boolean;
     includeCategories?: string[];
     excludeCategories?: string[];
     includeTags?: number[];

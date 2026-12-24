@@ -9,9 +9,17 @@ import 'package:isaacs_simple_media_mobile/widgets/media_grid_item.dart';
 import 'package:openapi/openapi.dart';
 
 class MediaGridRoute extends StatefulWidget {
-  const MediaGridRoute({super.key, this.categoryID, required this.title});
+  const MediaGridRoute({
+    super.key,
+    this.categoryID,
+    this.favourites = false,
+    required this.title,
+  });
 
   final String? categoryID;
+
+  /// Whether to show the favourites instead of a category.
+  final bool favourites;
   final String title;
 
   @override
@@ -43,6 +51,9 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
       if (categoryID != null) {
         final response = await categoriesApi.findOne(id: categoryID);
         items = response.data?.mediaItems?.toList() ?? [];
+      } else if (widget.favourites) {
+        final response = await mediaItemsApi.favouriteMediaItems();
+        items = response.data?.toList() ?? [];
       } else {
         final response = await mediaItemsApi.uncategorisedMediaItems();
         items = response.data?.toList() ?? [];
@@ -64,6 +75,7 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
   Widget build(BuildContext context) {
     final items = (_items ?? [])
         .where((item) => !_trashedIDs.contains(item.id))
+        .where((item) => !widget.favourites || (item.favourite ?? false))
         .toList();
     final hasSelection = _selectedIDs.isNotEmpty;
 
@@ -89,7 +101,9 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
           actions: hasSelection
               ? _buildSelectionActions(items)
               : [
-                  if (widget.categoryID == null && items.isNotEmpty)
+                  if (widget.categoryID == null &&
+                      !widget.favourites &&
+                      items.isNotEmpty)
                     TextButton(
                       onPressed: _quickSort,
                       child: const Text('Quick sort'),
@@ -133,8 +147,18 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
         enabled: !_isWorking,
         itemBuilder: (context) => [
           PopupMenuItem(
-            onTap: () => _addSelectedToCategory(move: true),
-            child: const Text('Move to category'),
+            onTap: () => _setSelectedFavourite(!widget.favourites),
+            child: Text(
+              widget.favourites
+                  ? 'Remove from favourites'
+                  : 'Add to favourites',
+            ),
+          ),
+          PopupMenuItem(
+            onTap: () => _addSelectedToCategory(move: !widget.favourites),
+            child: Text(
+              widget.favourites ? 'Add to category' : 'Move to category',
+            ),
           ),
           if (inCategory) ...[
             PopupMenuItem(
@@ -209,6 +233,7 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
           showCategoryInfo: true,
           onTrashed: _onTrashed,
           onRestored: _onRestored,
+          onFavouriteChanged: _onFavouriteChanged,
         );
       },
       transitionBuilder: (ctx, a1, a2, child) {
@@ -223,11 +248,14 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
       context,
       () async {
         final settings = await ShuffleSettings.load();
-        return settings.shuffleCategory(widget.categoryID);
+        return widget.favourites
+            ? settings.shuffleFavourites()
+            : settings.shuffleCategory(widget.categoryID);
       },
       emptyMessage: 'No media items to shuffle.',
       onTrashed: _onTrashed,
       onRestored: _onRestored,
+      onFavouriteChanged: _onFavouriteChanged,
     );
   }
 
@@ -239,6 +267,18 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
 
   void _onTrashed(String id) {
     if (mounted) setState(() => _trashedIDs.add(id));
+  }
+
+  void _onFavouriteChanged(MediaItemDto changed) {
+    if (!mounted) return;
+    setState(() {
+      _items = [
+        for (final item in _items ?? <MediaItemDto>[])
+          item.id == changed.id
+              ? item.rebuild((b) => b..favourite = changed.favourite)
+              : item,
+      ];
+    });
   }
 
   void _onRestored(String id) {
@@ -288,10 +328,23 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
     );
   }
 
+  Future<void> _setSelectedFavourite(bool favourite) {
+    return _runForSelected(
+      (item) => favourite
+          ? mediaItemsApi.addToFavourites(id: item.id)
+          : mediaItemsApi.removeFromFavourites(id: item.id),
+      failure: 'Failed changing some favourites',
+    );
+  }
+
   Future<void> _addSelectedToCategory({required bool move}) async {
     final target = await pickCategory(
       context,
-      title: move ? 'Move to category' : 'Also add to category',
+      title: move
+          ? 'Move to category'
+          : widget.favourites
+          ? 'Add to category'
+          : 'Also add to category',
       excludeID: widget.categoryID,
     );
     if (target == null || !mounted) return;

@@ -335,6 +335,12 @@ export interface MediaItemDto {
      */
     'views': number;
     /**
+     * Whether the media item is one of the favourites.
+     * @type {boolean}
+     * @memberof MediaItemDto
+     */
+    'favourite'?: boolean;
+    /**
      * The categories this media item belongs to.
      * @type {Array<CategoryDto>}
      * @memberof MediaItemDto
@@ -1891,6 +1897,74 @@ export const MediaItemApiAxiosParamCreator = function (configuration?: Configura
         },
         /**
          * 
+         * @summary Add a media item to the favourites.
+         * @param {string} id The UUID of the media item.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        addToFavourites: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('addToFavourites', 'id', id)
+            const localVarPath = `/media-item/{id}/favourite`
+                .replace(`{${"id"}}`, encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Remove a media item from the favourites.
+         * @param {string} id The UUID of the media item.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        removeFromFavourites: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('removeFromFavourites', 'id', id)
+            const localVarPath = `/media-item/{id}/favourite`
+                .replace(`{${"id"}}`, encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
          * @summary Get all media items.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -1928,10 +2002,11 @@ export const MediaItemApiAxiosParamCreator = function (configuration?: Configura
          * @param {string} [excludeCategories] Comma-separated category IDs, or uncategorised.
          * @param {string} [includeTags] Comma-separated category tag IDs.
          * @param {string} [excludeTags] Comma-separated category tag IDs.
+         * @param {boolean} [favourites] Whether to only return favourites.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        shuffleMediaItems: async (order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        shuffleMediaItems: async (order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, favourites?: boolean, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/media-item/shuffle`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -1966,6 +2041,10 @@ export const MediaItemApiAxiosParamCreator = function (configuration?: Configura
 
             if (excludeTags !== undefined) {
                 localVarQueryParameter['excludeTags'] = excludeTags;
+            }
+
+            if (favourites !== undefined) {
+                localVarQueryParameter['favourites'] = favourites;
             }
 
 
@@ -2217,6 +2296,36 @@ export const MediaItemApiAxiosParamCreator = function (configuration?: Configura
         },
         /**
          * 
+         * @summary Get all media items that are favourites.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        favouriteMediaItems: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/media-item/favourites`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
          * @summary Upload a single media file
          * @param {File} file 
          * @param {string | null} [categoryID] Optional UUID of the category to add this media to.
@@ -2300,6 +2409,32 @@ export const MediaItemApiFp = function(configuration?: Configuration) {
         },
         /**
          * 
+         * @summary Add a media item to the favourites.
+         * @param {string} id The UUID of the media item.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async addToFavourites(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.addToFavourites(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MediaItemApi.addToFavourites']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Remove a media item from the favourites.
+         * @param {string} id The UUID of the media item.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async removeFromFavourites(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.removeFromFavourites(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MediaItemApi.removeFromFavourites']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
          * @summary Get all media items.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -2319,11 +2454,12 @@ export const MediaItemApiFp = function(configuration?: Configuration) {
          * @param {string} [excludeCategories] Comma-separated category IDs, or uncategorised.
          * @param {string} [includeTags] Comma-separated category tag IDs.
          * @param {string} [excludeTags] Comma-separated category tag IDs.
+         * @param {boolean} [favourites] Whether to only return favourites.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async shuffleMediaItems(order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<MediaItemDto>>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.shuffleMediaItems(order, media, includeCategories, excludeCategories, includeTags, excludeTags, options);
+        async shuffleMediaItems(order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, favourites?: boolean, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<MediaItemDto>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.shuffleMediaItems(order, media, includeCategories, excludeCategories, includeTags, excludeTags, favourites, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['MediaItemApi.shuffleMediaItems']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -2420,6 +2556,18 @@ export const MediaItemApiFp = function(configuration?: Configuration) {
         },
         /**
          * 
+         * @summary Get all media items that are favourites.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async favouriteMediaItems(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<MediaItemDto>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.favouriteMediaItems(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MediaItemApi.favouriteMediaItems']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
          * @summary Upload a single media file
          * @param {File} file 
          * @param {string | null} [categoryID] Optional UUID of the category to add this media to.
@@ -2465,6 +2613,26 @@ export const MediaItemApiFactory = function (configuration?: Configuration, base
         },
         /**
          * 
+         * @summary Add a media item to the favourites.
+         * @param {string} id The UUID of the media item.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        addToFavourites(id: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.addToFavourites(id, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Remove a media item from the favourites.
+         * @param {string} id The UUID of the media item.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        removeFromFavourites(id: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.removeFromFavourites(id, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
          * @summary Get all media items.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -2481,11 +2649,12 @@ export const MediaItemApiFactory = function (configuration?: Configuration, base
          * @param {string} [excludeCategories] Comma-separated category IDs, or uncategorised.
          * @param {string} [includeTags] Comma-separated category tag IDs.
          * @param {string} [excludeTags] Comma-separated category tag IDs.
+         * @param {boolean} [favourites] Whether to only return favourites.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        shuffleMediaItems(order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, options?: RawAxiosRequestConfig): AxiosPromise<Array<MediaItemDto>> {
-            return localVarFp.shuffleMediaItems(order, media, includeCategories, excludeCategories, includeTags, excludeTags, options).then((request) => request(axios, basePath));
+        shuffleMediaItems(order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, favourites?: boolean, options?: RawAxiosRequestConfig): AxiosPromise<Array<MediaItemDto>> {
+            return localVarFp.shuffleMediaItems(order, media, includeCategories, excludeCategories, includeTags, excludeTags, favourites, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -2558,6 +2727,15 @@ export const MediaItemApiFactory = function (configuration?: Configuration, base
         },
         /**
          * 
+         * @summary Get all media items that are favourites.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        favouriteMediaItems(options?: RawAxiosRequestConfig): AxiosPromise<Array<MediaItemDto>> {
+            return localVarFp.favouriteMediaItems(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
          * @summary Upload a single media file
          * @param {File} file 
          * @param {string | null} [categoryID] Optional UUID of the category to add this media to.
@@ -2604,6 +2782,30 @@ export class MediaItemApi extends BaseAPI {
 
     /**
      * 
+     * @summary Add a media item to the favourites.
+     * @param {string} id The UUID of the media item.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof MediaItemApi
+     */
+    public addToFavourites(id: string, options?: RawAxiosRequestConfig) {
+        return MediaItemApiFp(this.configuration).addToFavourites(id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Remove a media item from the favourites.
+     * @param {string} id The UUID of the media item.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof MediaItemApi
+     */
+    public removeFromFavourites(id: string, options?: RawAxiosRequestConfig) {
+        return MediaItemApiFp(this.configuration).removeFromFavourites(id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
      * @summary Get all media items.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -2622,12 +2824,13 @@ export class MediaItemApi extends BaseAPI {
      * @param {string} [excludeCategories] Comma-separated category IDs, or uncategorised.
      * @param {string} [includeTags] Comma-separated category tag IDs.
      * @param {string} [excludeTags] Comma-separated category tag IDs.
+     * @param {boolean} [favourites] Whether to only return favourites.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof MediaItemApi
      */
-    public shuffleMediaItems(order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, options?: RawAxiosRequestConfig) {
-        return MediaItemApiFp(this.configuration).shuffleMediaItems(order, media, includeCategories, excludeCategories, includeTags, excludeTags, options).then((request) => request(this.axios, this.basePath));
+    public shuffleMediaItems(order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, favourites?: boolean, options?: RawAxiosRequestConfig) {
+        return MediaItemApiFp(this.configuration).shuffleMediaItems(order, media, includeCategories, excludeCategories, includeTags, excludeTags, favourites, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -2711,6 +2914,17 @@ export class MediaItemApi extends BaseAPI {
      */
     public uncategorisedMediaItems(options?: RawAxiosRequestConfig) {
         return MediaItemApiFp(this.configuration).uncategorisedMediaItems(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Get all media items that are favourites.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof MediaItemApi
+     */
+    public favouriteMediaItems(options?: RawAxiosRequestConfig) {
+        return MediaItemApiFp(this.configuration).favouriteMediaItems(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

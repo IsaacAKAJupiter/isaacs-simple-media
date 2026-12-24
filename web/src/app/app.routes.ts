@@ -10,6 +10,7 @@ export const routes: Routes = [
   { path: 'categories', component: Categories },
   { path: 'category/:id', component: Category },
   { path: 'uncategorised', component: Category },
+  { path: 'favourites', component: Category },
   { path: 'trash', component: Trash },
   { path: 'duplicates', component: Duplicates },
   { path: '**', redirectTo: '' },

@@ -59,6 +59,11 @@
         </fieldset>
       </div>
 
+      <label class="mb-4 flex gap-2 items-center cursor-pointer">
+        <input type="checkbox" [checked]="favourites()" (change)="favourites.set(!favourites())" />
+        Favourites only
+      </label>
+
       <p class="text-sm text-gray-300 mb-2">
         Click once to include, twice to leave out. With nothing included, everything that isn't left
         out is shuffled.

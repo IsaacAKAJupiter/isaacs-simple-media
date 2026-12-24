@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import HLS from 'hls.js';
-import { MediaItemDto } from '../../../../typescript-axios';
+import { MediaItemApi, MediaItemDto } from '../../../../typescript-axios';
 import { ConfigService } from '../../services/config';
 
 /** How long a slideshow can show each picture, in seconds. */
@@ -57,6 +57,8 @@ export class MediaViewer implements OnInit, OnDestroy {
   readonly categoryNames = computed(
     () => (this.mediaItem()?.categories ?? []).map((c) => c.name).join(', ') || 'Uncategorised',
   );
+
+  readonly favourite = linkedSignal(() => !!this.mediaItem()?.favourite);
 
   readonly slideshowSeconds = SLIDESHOW_SECONDS;
   readonly playing = signal(false);
@@ -119,6 +121,27 @@ export class MediaViewer implements OnInit, OnDestroy {
 
     this.index.update((i) => i + by);
     this.moved.emit(item);
+  }
+
+  /** Changes the item itself as well, as the page shares it. */
+  async toggleFavourite() {
+    const item = this.mediaItem();
+    if (!item) return;
+
+    const favourite = !this.favourite();
+    const show = (value: boolean) => {
+      item.favourite = value;
+      if (this.mediaItem() === item) this.favourite.set(value);
+    };
+    show(favourite);
+    try {
+      const api = new MediaItemApi(undefined, this.configService.getBaseURL());
+      if (favourite) await api.addToFavourites(item.id);
+      else await api.removeFromFavourites(item.id);
+    } catch {
+      show(!favourite);
+      alert('Failed changing the favourite.');
+    }
   }
 
   togglePlaying() {

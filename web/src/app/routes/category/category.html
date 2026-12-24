@@ -59,7 +59,13 @@
 
   <div class="flex flex-wrap gap-2 justify-between items-center mb-4">
     <h2 class="text-2xl font-bold">
-      {{ category ? 'Category: ' + (category.name || 'Loading...') : 'Uncategorised Media' }}
+      {{
+        category
+          ? 'Category: ' + (category.name || 'Loading...')
+          : favourites
+            ? 'Favourites'
+            : 'Uncategorised Media'
+      }}
     </h2>
     @if (this.mediaItems()?.length) {
       <div class="flex gap-2">
@@ -114,28 +120,30 @@
     </div>
   }
 
-  <div class="mb-4 flex items-center gap-2">
-    <label for="add-tag-select" class="font-medium">Add Tag:</label>
-    <select
-      id="add-tag-select"
-      class="text-black rounded outline-none p-2 border border-gray-300 min-w-32"
-      [(ngModel)]="selectedTag"
-    >
-      <option [ngValue]="null" disabled>Select a tag</option>
-      @for (tag of tagOptions(); track tag.id) {
-        <option [ngValue]="tag.id">{{ tag.name }}</option>
-      }
-    </select>
-    <button
-      (click)="addTagToCategory()"
-      [disabled]="!selectedTag()"
-      class="cursor-pointer bg-primary hover:bg-primary-200 text-white font-bold py-2 px-4 rounded disabled:opacity-50 disabled:cursor-not-allowed"
-    >
-      Add
-    </button>
-  </div>
+  @if (!favourites) {
+    <div class="mb-4 flex items-center gap-2">
+      <label for="add-tag-select" class="font-medium">Add Tag:</label>
+      <select
+        id="add-tag-select"
+        class="text-black rounded outline-none p-2 border border-gray-300 min-w-32"
+        [(ngModel)]="selectedTag"
+      >
+        <option [ngValue]="null" disabled>Select a tag</option>
+        @for (tag of tagOptions(); track tag.id) {
+          <option [ngValue]="tag.id">{{ tag.name }}</option>
+        }
+      </select>
+      <button
+        (click)="addTagToCategory()"
+        [disabled]="!selectedTag()"
+        class="cursor-pointer bg-primary hover:bg-primary-200 text-white font-bold py-2 px-4 rounded disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        Add
+      </button>
+    </div>
 
-  <app-file-upload></app-file-upload>
+    <app-file-upload></app-file-upload>
+  }
 
   @let mediaItems = this.mediaItems();
   @let checkedMediaItems = this.checkedMediaItems();
@@ -154,6 +162,12 @@
               Set as Thumbnail
             </button>
           }
+          <button
+            class="cursor-pointer bg-blue-700 hover:bg-blue-800 text-white font-bold py-2 px-4 rounded"
+            (click)="setFavourite(!favourites)"
+          >
+            {{ favourites ? 'Remove from Favourites' : 'Add to Favourites' }}
+          </button>
           <button
             class="cursor-pointer bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded"
             (click)="trashMedia()"
@@ -178,7 +192,7 @@
           [disabled]="!otherCategorySelected()"
           (click)="moveCategory()"
         >
-          Move
+          {{ favourites ? 'Add' : 'Move' }}
         </button>
       </div>
     </div>
@@ -284,6 +298,6 @@
     [items]="viewer.items"
     [startIndex]="viewer.index"
     (moved)="viewer.countViews && addView($event)"
-    (close)="this.viewer.set(null)"
+    (close)="closeViewer()"
   ></app-media-viewer>
 }

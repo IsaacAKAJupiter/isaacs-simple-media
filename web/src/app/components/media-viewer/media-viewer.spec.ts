@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { MediaItemDto } from '../../../../typescript-axios';
+import { MediaItemApi, MediaItemDto } from '../../../../typescript-axios';
 import { MediaViewer } from './media-viewer';
 
 const item = (id: string, mediaType: string) =>
@@ -119,6 +119,42 @@ describe('MediaViewer', () => {
     expect(component.playing()).toBeTrue();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
     expect(component.playing()).toBeFalse();
+  });
+
+  it('adds and removes a favourite, on the shared item too', async () => {
+    const add = spyOn(MediaItemApi.prototype, 'addToFavourites').and.resolveTo();
+    const remove = spyOn(MediaItemApi.prototype, 'removeFromFavourites').and.resolveTo();
+    const [a, b] = [item('a', 'image/png'), item('b', 'image/png')];
+    create([a, b]);
+    const heart = fixture.nativeElement.querySelector('[aria-label="Favourite"]') as HTMLElement;
+    const pressed = () => {
+      fixture.detectChanges();
+      return heart.getAttribute('aria-pressed');
+    };
+    expect(pressed()).toBe('false');
+
+    heart.click();
+    expect(pressed()).toBe('true');
+    expect(a.favourite).toBeTrue();
+    expect(add).toHaveBeenCalledOnceWith('a');
+    component.move(1);
+    expect(pressed()).toBe('false');
+    component.move(-1);
+    expect(pressed()).toBe('true');
+    heart.click();
+    expect(pressed()).toBe('false');
+    expect(remove).toHaveBeenCalledOnceWith('a');
+  });
+
+  it('puts the heart back when changing it fails', async () => {
+    spyOn(MediaItemApi.prototype, 'addToFavourites').and.rejectWith(new Error());
+    const alert = spyOn(window, 'alert');
+    const a = item('a', 'image/png');
+    create([a]);
+    await component.toggleFavourite();
+    expect(component.favourite()).toBeFalse();
+    expect(a.favourite).toBeFalse();
+    expect(alert).toHaveBeenCalled();
   });
 
   it('has no slideshow for a single item', () => {
