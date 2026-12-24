@@ -21,6 +21,7 @@ class ShuffleSettings {
   const ShuffleSettings({
     this.order = 'random',
     this.media,
+    this.favourites = false,
     this.includeCategories = const [],
     this.excludeCategories = const [],
     this.includeTags = const [],
@@ -34,6 +35,9 @@ class ShuffleSettings {
 
   /// Either images, videos or null for both.
   final String? media;
+
+  /// Whether to only shuffle favourites.
+  final bool favourites;
   final List<String> includeCategories;
   final List<String> excludeCategories;
   final List<num> includeTags;
@@ -49,6 +53,7 @@ class ShuffleSettings {
       return ShuffleSettings(
         order: json['order'] as String,
         media: json['media'] as String?,
+        favourites: json['favourites'] as bool? ?? false,
         includeCategories: List.from(json['includeCategories'] as List),
         excludeCategories: List.from(json['excludeCategories'] as List),
         includeTags: List.from(json['includeTags'] as List),
@@ -67,6 +72,7 @@ class ShuffleSettings {
       jsonEncode({
         'order': order,
         'media': media,
+        'favourites': favourites,
         'includeCategories': includeCategories,
         'excludeCategories': excludeCategories,
         'includeTags': includeTags,
@@ -82,6 +88,7 @@ class ShuffleSettings {
     return [
       if (order != 'random') shuffleOrders[order] ?? order,
       if (media != null) media == 'images' ? 'Images only' : 'Videos only',
+      if (favourites) 'Favourites only',
       if (included > 0) '$included included',
       if (excluded > 0) '$excluded left out',
     ].join(' · ');
@@ -97,6 +104,7 @@ class ShuffleSettings {
       excludeCategories: list(excludeCategories),
       includeTags: list(includeTags),
       excludeTags: list(excludeTags),
+      favourites: favourites ? true : null,
     );
     return response.data?.toList() ?? [];
   }
@@ -106,6 +114,15 @@ class ShuffleSettings {
     final response = await _api().shuffleMediaItems(
       order: order,
       includeCategories: categoryID ?? uncategorisedID,
+    );
+    return response.data?.toList() ?? [];
+  }
+
+  /// Shuffles the favourites, using only the order from these settings.
+  Future<List<MediaItemDto>> shuffleFavourites() async {
+    final response = await _api().shuffleMediaItems(
+      order: order,
+      favourites: true,
     );
     return response.data?.toList() ?? [];
   }

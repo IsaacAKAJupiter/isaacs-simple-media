@@ -6,6 +6,9 @@ import 'package:openapi/openapi.dart';
 class CategoryCard extends StatelessWidget {
   final CategoryDto? category;
 
+  /// Whether this is the card for the favourites, without a [category].
+  final bool favourites;
+
   /// Called when the user picks Delete from the card's menu. The menu is hidden
   /// without it.
   final VoidCallback? onDelete;
@@ -20,6 +23,7 @@ class CategoryCard extends StatelessWidget {
   const CategoryCard({
     super.key,
     required this.category,
+    this.favourites = false,
     this.onDelete,
     this.onTrashAll,
     this.onReturn,
@@ -27,7 +31,8 @@ class CategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = category == null ? 'Uncategorised' : category!.name;
+    final name =
+        category?.name ?? (favourites ? 'Favourites' : 'Uncategorised');
     final description = category?.description?.asString ?? '';
     final tags = category?.tags?.toList() ?? [];
 
@@ -40,8 +45,11 @@ class CategoryCard extends StatelessWidget {
           await Navigator.push(
             context,
             MaterialPageRoute<void>(
-              builder: (context) =>
-                  MediaGridRoute(categoryID: category?.id, title: name),
+              builder: (context) => MediaGridRoute(
+                categoryID: category?.id,
+                favourites: favourites,
+                title: name,
+              ),
             ),
           );
           onReturn?.call();

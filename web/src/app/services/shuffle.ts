@@ -14,6 +14,7 @@ export const UNCATEGORISED = 'uncategorised';
 export interface ShuffleSettings {
   order: ShuffleMediaItemsOrderEnum;
   media: ShuffleMediaItemsMediaEnum | null;
+  favourites: boolean;
   includeCategories: string[];
   excludeCategories: string[];
   includeTags: number[];
@@ -23,6 +24,7 @@ export interface ShuffleSettings {
 export const DEFAULT_SHUFFLE_SETTINGS: ShuffleSettings = {
   order: 'random',
   media: null,
+  favourites: false,
   includeCategories: [],
   excludeCategories: [],
   includeTags: [],
@@ -53,6 +55,7 @@ export class ShuffleService {
       parts.push(SHUFFLE_ORDERS.find((o) => o.value === s.order)?.label ?? '');
     }
     if (s.media) parts.push(s.media === 'images' ? 'Images only' : 'Videos only');
+    if (s.favourites) parts.push('Favourites only');
     const included = s.includeCategories.length + s.includeTags.length;
     const excluded = s.excludeCategories.length + s.excludeTags.length;
     if (included > 0) parts.push(`${included} included`);
@@ -76,6 +79,7 @@ export class ShuffleService {
       list(s.excludeCategories),
       list(s.includeTags),
       list(s.excludeTags),
+      s.favourites || undefined,
     );
     return response.data;
   }
@@ -86,6 +90,20 @@ export class ShuffleService {
       this.settings().order,
       undefined,
       categoryID ?? UNCATEGORISED,
+    );
+    return response.data;
+  }
+
+  /** Shuffles the favourites, using only the order from the saved settings. */
+  async shuffleFavourites(): Promise<MediaItemDto[]> {
+    const response = await this.api().shuffleMediaItems(
+      this.settings().order,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      true,
     );
     return response.data;
   }

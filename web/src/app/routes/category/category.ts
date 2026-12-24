@@ -32,9 +32,6 @@ import { MediaURLService } from '../../services/media-url';
 import { ShuffleService, UNCATEGORISED } from '../../services/shuffle';
 import { UploadService } from '../../services/upload';
 
-/** How many items before the last one the viewer starts loading more. */
-const VIEWER_MARGIN = 5;
-
 @Component({
   selector: 'app-category',
   imports: [RouterLink, FileUpload, MediaViewer, FormsModule],
@@ -53,6 +50,8 @@ export class Category implements OnDestroy {
   private masonryLib?: typeof Masonry;
   private imagesOnlyLib?: typeof ImagesLoaded;
 
+  /** Whether this shows the favourites instead of a category. */
+  readonly favourites = this.route.snapshot.routeConfig?.path === 'favourites';
   readonly categoryID = signal<string | null>(null);
   readonly category = signal<CategoryDto | null>(null);
   readonly shouldAddToViews = signal<boolean>(false);
@@ -209,7 +208,7 @@ export class Category implements OnDestroy {
     const loadID = this.loadID;
     try {
       const response = await this.mediaItemApi.mediaItemsPage(
-        this.categoryID() ?? UNCATEGORISED,
+        this.favourites ? 'favourites' : (this.categoryID() ?? UNCATEGORISED),
         this.sort(),
         cursor ?? undefined,
       );
@@ -366,7 +365,10 @@ export class Category implements OnDestroy {
           if (removeResponse.status !== 200) throw new Error();
         }
 
-        if (selectedCategory !== 'remove') {
+        // Favourites can be in the category already.
+        const item = (this.mediaItems() ?? []).find((mi) => mi.id === i);
+        const isIn = (item?.categories ?? []).some((c) => c.id === selectedCategory);
+        if (selectedCategory !== 'remove' && !(this.favourites && isIn)) {
           const addResponse = await this.mediaItemApi!.addMediaItemToCategory(i, {
             categoryID: selectedCategory,
           });
@@ -394,24 +396,60 @@ export class Category implements OnDestroy {
       alert(`Failed changing category for ${failedAmount} items.`);
     }
 
-    this.removeItems(successIDs);
+    if (!this.favourites) {
+      this.removeItems(successIDs);
+      return;
+    }
+    const added = this.otherCategories().find((c) => c.id === selectedCategory);
+    for (const item of this.mediaItems() ?? []) {
+      if (!added || !successIDs.has(item.id)) continue;
+      const categories = item.categories ?? [];
+      if (!categories.some((c) => c.id === added.id)) item.categories = [...categories, added];
+    }
+    this.checkedMediaItems.set(new Set());
+  }
+
+  /** Adds the checked items to the favourites, or removes them. */
+  async setFavourite(favourite: boolean) {
+    if (!this.mediaItemApi) return;
+
+    const changedIDs = new Set<string>();
+    const ids = Array.from(this.checkedMediaItems());
+    await Promise.allSettled(
+      ids.map(async (id) => {
+        if (favourite) await this.mediaItemApi!.addToFavourites(id);
+        else await this.mediaItemApi!.removeFromFavourites(id);
+        changedIDs.add(id);
+      }),
+    );
+    const failedAmount = ids.length - changedIDs.size;
+    if (failedAmount > 0) alert(`Failed changing ${failedAmount} favourites.`);
+
+    // Changed here instead of loading again, which would go back to the first page.
+    for (const item of this.mediaItems() ?? []) {
+      if (changedIDs.has(item.id)) item.favourite = favourite;
+    }
+    if (this.favourites) this.removeItems(changedIDs);
+    else this.checkedMediaItems.set(new Set());
+  }
+
+  closeViewer() {
+    const viewed = this.viewer()?.items ?? [];
+    this.viewer.set(null);
+    // Items without a heart stay until now, so that a misclick can be undone.
+    const removedIDs = new Set(viewed.filter((i) => !i.favourite).map((i) => i.id));
+    if (this.favourites && removedIDs.size > 0) this.removeItems(removedIDs);
   }
 
   selectMedia(item: MediaItemDto) {
     const items = this.mediaItems() ?? [];
     this.viewer.set({ items, index: items.indexOf(item), countViews: true });
-    this.viewed(item);
-  }
-
-  /** Runs for each item shown in the viewer, unless it is shuffling. */
-  viewed(item: MediaItemDto) {
     this.addView(item);
-
-    const items = this.viewer()?.items ?? [];
-    if (items.indexOf(item) >= items.length - VIEWER_MARGIN) this.extendViewer();
   }
 
-  private async extendViewer() {
+  /** Adds the next page to the viewer, unless it is shuffling. */
+  async extendViewer() {
+    if (!this.viewer()?.countViews) return;
     await this.loadMore();
 
     const viewer = this.viewer();
@@ -426,8 +464,13 @@ export class Category implements OnDestroy {
 
   async shuffle() {
     try {
-      const items = await this.shuffleService.shuffleCategory(this.categoryID());
-      if (items.length > 0) this.viewer.set({ items, index: 0, countViews: false });
+      const items = this.favourites
+        ? await this.shuffleService.shuffleFavourites()
+        : await this.shuffleService.shuffleCategory(this.categoryID());
+      // The same objects, so that a heart changed in the viewer shows up here.
+      const shown = new Map((this.mediaItems() ?? []).map((i) => [i.id, i]));
+      const shared = items.map((i) => shown.get(i.id) ?? i);
+      if (items.length > 0) this.viewer.set({ items: shared, index: 0, countViews: false });
     } catch {
       alert('Failed shuffling.');
     }

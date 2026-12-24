@@ -63,6 +63,13 @@ export class MediaItemDto {
     views!: number;
 
     @ApiProperty({
+        example: false,
+        description: 'Whether the media item is one of the favourites.',
+        required: false,
+    })
+    favourite!: boolean;
+
+    @ApiProperty({
         description: 'The categories this media item belongs to.',
         type: () => [CategoryDto],
     })

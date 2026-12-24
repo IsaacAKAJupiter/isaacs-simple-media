@@ -13,9 +13,14 @@ export enum ShuffleMedia {
 /** Stands for media without a category where a shuffle takes category IDs. */
 export const UNCATEGORISED = 'uncategorised';
 
+/** Stands for the favourites where a page takes a category ID. */
+export const FAVOURITES = 'favourites';
+
 export interface ShuffleOptions {
     order?: ShuffleOrder;
     media?: ShuffleMedia;
+    /** Only shuffles the favourites. */
+    favourites?: boolean;
     includeCategories?: string[];
     excludeCategories?: string[];
     includeTags?: number[];

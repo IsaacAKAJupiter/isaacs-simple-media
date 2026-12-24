@@ -180,6 +180,95 @@ export interface CreateCategoryTagDto {
     'colour': string;
 }
 /**
+ *
+ * @export
+ * @interface CreateDismissalDto
+ */
+export interface CreateDismissalDto {
+    /**
+     * The IDs of the images that are not duplicates.
+     * @type {Array<string>}
+     * @memberof CreateDismissalDto
+     */
+    'mediaItemIDs': Array<string>;
+}
+/**
+ *
+ * @export
+ * @interface DismissalDto
+ */
+export interface DismissalDto {
+    /**
+     * The ID to undo the dismissal with.
+     * @type {string}
+     * @memberof DismissalDto
+     */
+    'id': string;
+}
+/**
+ *
+ * @export
+ * @interface DuplicateGroupDto
+ */
+export interface DuplicateGroupDto {
+    /**
+     * The similar images, with the best quality one first.
+     * @type {Array<DuplicateImageDto>}
+     * @memberof DuplicateGroupDto
+     */
+    'images': Array<DuplicateImageDto>;
+}
+/**
+ *
+ * @export
+ * @interface DuplicateGroupsDto
+ */
+export interface DuplicateGroupsDto {
+    /**
+     * The requested groups.
+     * @type {Array<DuplicateGroupDto>}
+     * @memberof DuplicateGroupsDto
+     */
+    'groups': Array<DuplicateGroupDto>;
+    /**
+     * The number of groups there are in total.
+     * @type {number}
+     * @memberof DuplicateGroupsDto
+     */
+    'total': number;
+    /**
+     * The number of images that have not been checked yet.
+     * @type {number}
+     * @memberof DuplicateGroupsDto
+     */
+    'pending': number;
+}
+/**
+ *
+ * @export
+ * @interface DuplicateImageDto
+ */
+export interface DuplicateImageDto {
+    /**
+     * The image, with its categories.
+     * @type {MediaItemDto}
+     * @memberof DuplicateImageDto
+     */
+    'item': MediaItemDto;
+    /**
+     * The width of the image in pixels.
+     * @type {number}
+     * @memberof DuplicateImageDto
+     */
+    'width': number;
+    /**
+     * The height of the image in pixels.
+     * @type {number}
+     * @memberof DuplicateImageDto
+     */
+    'height': number;
+}
+/**
  * 
  * @export
  * @interface MediaItemDto
@@ -245,6 +334,12 @@ export interface MediaItemDto {
      * @memberof MediaItemDto
      */
     'views': number;
+    /**
+     * Whether the media item is one of the favourites.
+     * @type {boolean}
+     * @memberof MediaItemDto
+     */
+    'favourite'?: boolean;
     /**
      * The categories this media item belongs to.
      * @type {Array<CategoryDto>}
@@ -1342,6 +1437,263 @@ export class CategoryTagsApi extends BaseAPI {
 
 
 /**
+ * DuplicatesApi - axios parameter creator
+ * @export
+ */
+export const DuplicatesApiAxiosParamCreator = function (configuration?: Configuration) {
+    return {
+        /**
+         * 
+         * @summary Mark images as not duplicates of each other.
+         * @param {CreateDismissalDto} createDismissalDto The body containing the media item IDs.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        dismissDuplicates: async (createDismissalDto: CreateDismissalDto, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'createDismissalDto' is not null or undefined
+            assertParamExists('dismissDuplicates', 'createDismissalDto', createDismissalDto)
+            const localVarPath = `/duplicates/dismissals`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(createDismissalDto, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Leaves out trashed images and dismissed groups.
+         * @summary Get groups of images that look the same.
+         * @param {number} [offset] How many groups to skip. Defaults to 0.
+         * @param {number} [limit] The most groups to return. Defaults to 50.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        findDuplicates: async (offset?: number, limit?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/duplicates`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (offset !== undefined) {
+                localVarQueryParameter['offset'] = offset;
+            }
+
+            if (limit !== undefined) {
+                localVarQueryParameter['limit'] = limit;
+            }
+
+
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Undo marking images as not duplicates.
+         * @param {string} id The UUID of the dismissal.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        undoDismissDuplicates: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('undoDismissDuplicates', 'id', id)
+            const localVarPath = `/duplicates/dismissals/{id}`
+                .replace(`{${"id"}}`, encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+    }
+};
+
+/**
+ * DuplicatesApi - functional programming interface
+ * @export
+ */
+export const DuplicatesApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = DuplicatesApiAxiosParamCreator(configuration)
+    return {
+        /**
+         * 
+         * @summary Mark images as not duplicates of each other.
+         * @param {CreateDismissalDto} createDismissalDto The body containing the media item IDs.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async dismissDuplicates(createDismissalDto: CreateDismissalDto, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<DismissalDto>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.dismissDuplicates(createDismissalDto, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DuplicatesApi.dismissDuplicates']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Leaves out trashed images and dismissed groups.
+         * @summary Get groups of images that look the same.
+         * @param {number} [offset] How many groups to skip. Defaults to 0.
+         * @param {number} [limit] The most groups to return. Defaults to 50.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async findDuplicates(offset?: number, limit?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<DuplicateGroupsDto>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.findDuplicates(offset, limit, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DuplicatesApi.findDuplicates']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Undo marking images as not duplicates.
+         * @param {string} id The UUID of the dismissal.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async undoDismissDuplicates(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.undoDismissDuplicates(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DuplicatesApi.undoDismissDuplicates']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+    }
+};
+
+/**
+ * DuplicatesApi - factory interface
+ * @export
+ */
+export const DuplicatesApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = DuplicatesApiFp(configuration)
+    return {
+        /**
+         * 
+         * @summary Mark images as not duplicates of each other.
+         * @param {CreateDismissalDto} createDismissalDto The body containing the media item IDs.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        dismissDuplicates(createDismissalDto: CreateDismissalDto, options?: RawAxiosRequestConfig): AxiosPromise<DismissalDto> {
+            return localVarFp.dismissDuplicates(createDismissalDto, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Leaves out trashed images and dismissed groups.
+         * @summary Get groups of images that look the same.
+         * @param {number} [offset] How many groups to skip. Defaults to 0.
+         * @param {number} [limit] The most groups to return. Defaults to 50.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        findDuplicates(offset?: number, limit?: number, options?: RawAxiosRequestConfig): AxiosPromise<DuplicateGroupsDto> {
+            return localVarFp.findDuplicates(offset, limit, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Undo marking images as not duplicates.
+         * @param {string} id The UUID of the dismissal.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        undoDismissDuplicates(id: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.undoDismissDuplicates(id, options).then((request) => request(axios, basePath));
+        },
+    };
+};
+
+/**
+ * DuplicatesApi - object-oriented interface
+ * @export
+ * @class DuplicatesApi
+ * @extends {BaseAPI}
+ */
+export class DuplicatesApi extends BaseAPI {
+    /**
+     * 
+     * @summary Mark images as not duplicates of each other.
+     * @param {CreateDismissalDto} createDismissalDto The body containing the media item IDs.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof DuplicatesApi
+     */
+    public dismissDuplicates(createDismissalDto: CreateDismissalDto, options?: RawAxiosRequestConfig) {
+        return DuplicatesApiFp(this.configuration).dismissDuplicates(createDismissalDto, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Leaves out trashed images and dismissed groups.
+     * @summary Get groups of images that look the same.
+     * @param {number} [offset] How many groups to skip. Defaults to 0.
+     * @param {number} [limit] The most groups to return. Defaults to 50.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof DuplicatesApi
+     */
+    public findDuplicates(offset?: number, limit?: number, options?: RawAxiosRequestConfig) {
+        return DuplicatesApiFp(this.configuration).findDuplicates(offset, limit, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Undo marking images as not duplicates.
+     * @param {string} id The UUID of the dismissal.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof DuplicatesApi
+     */
+    public undoDismissDuplicates(id: string, options?: RawAxiosRequestConfig) {
+        return DuplicatesApiFp(this.configuration).undoDismissDuplicates(id, options).then((request) => request(this.axios, this.basePath));
+    }
+}
+
+
+
+/**
  * JobsApi - axios parameter creator
  * @export
  */
@@ -1586,6 +1938,74 @@ export const MediaItemApiAxiosParamCreator = function (configuration?: Configura
         },
         /**
          * 
+         * @summary Add a media item to the favourites.
+         * @param {string} id The UUID of the media item.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        addToFavourites: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('addToFavourites', 'id', id)
+            const localVarPath = `/media-item/{id}/favourite`
+                .replace(`{${"id"}}`, encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Remove a media item from the favourites.
+         * @param {string} id The UUID of the media item.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        removeFromFavourites: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('removeFromFavourites', 'id', id)
+            const localVarPath = `/media-item/{id}/favourite`
+                .replace(`{${"id"}}`, encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
          * @summary Get all media items.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -1623,10 +2043,11 @@ export const MediaItemApiAxiosParamCreator = function (configuration?: Configura
          * @param {string} [excludeCategories] Comma-separated category IDs, or uncategorised.
          * @param {string} [includeTags] Comma-separated category tag IDs.
          * @param {string} [excludeTags] Comma-separated category tag IDs.
+         * @param {boolean} [favourites] Whether to only return favourites.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        shuffleMediaItems: async (order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        shuffleMediaItems: async (order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, favourites?: boolean, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/media-item/shuffle`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -1661,6 +2082,10 @@ export const MediaItemApiAxiosParamCreator = function (configuration?: Configura
 
             if (excludeTags !== undefined) {
                 localVarQueryParameter['excludeTags'] = excludeTags;
+            }
+
+            if (favourites !== undefined) {
+                localVarQueryParameter['favourites'] = favourites;
             }
 
 
@@ -1883,7 +2308,7 @@ export const MediaItemApiAxiosParamCreator = function (configuration?: Configura
         /**
          * 
          * @summary Get a page of the media items in a category.
-         * @param {string} category A category ID, or uncategorised.
+         * @param {string} category A category ID, uncategorised or favourites.
          * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed.
          * @param {string} [cursor] The nextCursor of the page before, with the same sort.
          * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
@@ -1940,6 +2365,36 @@ export const MediaItemApiAxiosParamCreator = function (configuration?: Configura
          */
         uncategorisedMediaItems: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/media-item/uncategorised`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Get all media items that are favourites.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        favouriteMediaItems: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/media-item/favourites`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -2047,6 +2502,32 @@ export const MediaItemApiFp = function(configuration?: Configuration) {
         },
         /**
          * 
+         * @summary Add a media item to the favourites.
+         * @param {string} id The UUID of the media item.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async addToFavourites(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.addToFavourites(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MediaItemApi.addToFavourites']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Remove a media item from the favourites.
+         * @param {string} id The UUID of the media item.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async removeFromFavourites(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.removeFromFavourites(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MediaItemApi.removeFromFavourites']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
          * @summary Get all media items.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -2066,11 +2547,12 @@ export const MediaItemApiFp = function(configuration?: Configuration) {
          * @param {string} [excludeCategories] Comma-separated category IDs, or uncategorised.
          * @param {string} [includeTags] Comma-separated category tag IDs.
          * @param {string} [excludeTags] Comma-separated category tag IDs.
+         * @param {boolean} [favourites] Whether to only return favourites.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async shuffleMediaItems(order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<MediaItemDto>>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.shuffleMediaItems(order, media, includeCategories, excludeCategories, includeTags, excludeTags, options);
+        async shuffleMediaItems(order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, favourites?: boolean, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<MediaItemDto>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.shuffleMediaItems(order, media, includeCategories, excludeCategories, includeTags, excludeTags, favourites, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['MediaItemApi.shuffleMediaItems']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -2156,7 +2638,7 @@ export const MediaItemApiFp = function(configuration?: Configuration) {
         /**
          * 
          * @summary Get a page of the media items in a category.
-         * @param {string} category A category ID, or uncategorised.
+         * @param {string} category A category ID, uncategorised or favourites.
          * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed.
          * @param {string} [cursor] The nextCursor of the page before, with the same sort.
          * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
@@ -2179,6 +2661,18 @@ export const MediaItemApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.uncategorisedMediaItems(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['MediaItemApi.uncategorisedMediaItems']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Get all media items that are favourites.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async favouriteMediaItems(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<MediaItemDto>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.favouriteMediaItems(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MediaItemApi.favouriteMediaItems']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -2228,6 +2722,26 @@ export const MediaItemApiFactory = function (configuration?: Configuration, base
         },
         /**
          * 
+         * @summary Add a media item to the favourites.
+         * @param {string} id The UUID of the media item.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        addToFavourites(id: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.addToFavourites(id, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Remove a media item from the favourites.
+         * @param {string} id The UUID of the media item.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        removeFromFavourites(id: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.removeFromFavourites(id, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
          * @summary Get all media items.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -2244,11 +2758,12 @@ export const MediaItemApiFactory = function (configuration?: Configuration, base
          * @param {string} [excludeCategories] Comma-separated category IDs, or uncategorised.
          * @param {string} [includeTags] Comma-separated category tag IDs.
          * @param {string} [excludeTags] Comma-separated category tag IDs.
+         * @param {boolean} [favourites] Whether to only return favourites.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        shuffleMediaItems(order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, options?: RawAxiosRequestConfig): AxiosPromise<Array<MediaItemDto>> {
-            return localVarFp.shuffleMediaItems(order, media, includeCategories, excludeCategories, includeTags, excludeTags, options).then((request) => request(axios, basePath));
+        shuffleMediaItems(order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, favourites?: boolean, options?: RawAxiosRequestConfig): AxiosPromise<Array<MediaItemDto>> {
+            return localVarFp.shuffleMediaItems(order, media, includeCategories, excludeCategories, includeTags, excludeTags, favourites, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -2313,7 +2828,7 @@ export const MediaItemApiFactory = function (configuration?: Configuration, base
         /**
          * 
          * @summary Get a page of the media items in a category.
-         * @param {string} category A category ID, or uncategorised.
+         * @param {string} category A category ID, uncategorised or favourites.
          * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed.
          * @param {string} [cursor] The nextCursor of the page before, with the same sort.
          * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
@@ -2331,6 +2846,15 @@ export const MediaItemApiFactory = function (configuration?: Configuration, base
          */
         uncategorisedMediaItems(options?: RawAxiosRequestConfig): AxiosPromise<Array<MediaItemDto>> {
             return localVarFp.uncategorisedMediaItems(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Get all media items that are favourites.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        favouriteMediaItems(options?: RawAxiosRequestConfig): AxiosPromise<Array<MediaItemDto>> {
+            return localVarFp.favouriteMediaItems(options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -2380,6 +2904,30 @@ export class MediaItemApi extends BaseAPI {
 
     /**
      * 
+     * @summary Add a media item to the favourites.
+     * @param {string} id The UUID of the media item.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof MediaItemApi
+     */
+    public addToFavourites(id: string, options?: RawAxiosRequestConfig) {
+        return MediaItemApiFp(this.configuration).addToFavourites(id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Remove a media item from the favourites.
+     * @param {string} id The UUID of the media item.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof MediaItemApi
+     */
+    public removeFromFavourites(id: string, options?: RawAxiosRequestConfig) {
+        return MediaItemApiFp(this.configuration).removeFromFavourites(id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
      * @summary Get all media items.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -2398,12 +2946,13 @@ export class MediaItemApi extends BaseAPI {
      * @param {string} [excludeCategories] Comma-separated category IDs, or uncategorised.
      * @param {string} [includeTags] Comma-separated category tag IDs.
      * @param {string} [excludeTags] Comma-separated category tag IDs.
+     * @param {boolean} [favourites] Whether to only return favourites.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof MediaItemApi
      */
-    public shuffleMediaItems(order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, options?: RawAxiosRequestConfig) {
-        return MediaItemApiFp(this.configuration).shuffleMediaItems(order, media, includeCategories, excludeCategories, includeTags, excludeTags, options).then((request) => request(this.axios, this.basePath));
+    public shuffleMediaItems(order?: ShuffleMediaItemsOrderEnum, media?: ShuffleMediaItemsMediaEnum, includeCategories?: string, excludeCategories?: string, includeTags?: string, excludeTags?: string, favourites?: boolean, options?: RawAxiosRequestConfig) {
+        return MediaItemApiFp(this.configuration).shuffleMediaItems(order, media, includeCategories, excludeCategories, includeTags, excludeTags, favourites, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -2481,7 +3030,7 @@ export class MediaItemApi extends BaseAPI {
     /**
      * 
      * @summary Get a page of the media items in a category.
-     * @param {string} category A category ID, or uncategorised.
+     * @param {string} category A category ID, uncategorised or favourites.
      * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed.
      * @param {string} [cursor] The nextCursor of the page before, with the same sort.
      * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
@@ -2502,6 +3051,17 @@ export class MediaItemApi extends BaseAPI {
      */
     public uncategorisedMediaItems(options?: RawAxiosRequestConfig) {
         return MediaItemApiFp(this.configuration).uncategorisedMediaItems(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Get all media items that are favourites.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof MediaItemApi
+     */
+    public favouriteMediaItems(options?: RawAxiosRequestConfig) {
+        return MediaItemApiFp(this.configuration).favouriteMediaItems(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

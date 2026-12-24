@@ -1,3 +1,5 @@
+import { loadSharp } from 'src/load-sharp';
+
 /** The shortest side of an image thumbnail, in pixels. */
 const SIZE = 640;
 
@@ -19,11 +21,7 @@ export function needsImageThumbnail(mediaType: string) {
  * animated image is used.
  */
 export async function createImageThumbnail(input: string, output: string) {
-    // Loaded here so that a computer that can't run sharp can still run the API.
-    const { default: sharp } = await import('sharp');
-    // Cached files stay open, which stops Windows from deleting them.
-    sharp.cache(false);
-
+    const sharp = await loadSharp();
     await sharp(input, { failOn: 'none' })
         .rotate()
         .resize({

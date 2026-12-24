@@ -5,7 +5,7 @@ import { DataSource, Repository } from 'typeorm';
 import { MediaItem } from './entities/media-item.entity';
 import { MediaItemService } from './media-item.service';
 import { decodeCursor, MediaPageOptions, MediaSort } from './media-page';
-import { UNCATEGORISED } from './shuffle';
+import { FAVOURITES, UNCATEGORISED } from './shuffle';
 
 describe('MediaItemService.page', () => {
     let dataSource: DataSource;
@@ -114,6 +114,24 @@ describe('MediaItemService.page', () => {
             total: 0,
             nextCursor: null,
         });
+    });
+
+    it('pages and sorts the favourites', async () => {
+        for (const id of ['b', 'e', 'loose', 'trashed']) {
+            await service.setFavourite(id, true);
+        }
+        const options = { category: FAVOURITES, limit: 2 };
+        expect(await pages(options)).toEqual(['e b', 'loose']);
+        expect(await pages({ ...options, sort: MediaSort.Newest })).toEqual([
+            'e b',
+            'loose',
+        ]);
+        expect((await service.page(options)).total).toBe(3);
+
+        // The cursor still works when its item isn't a favourite any more.
+        expect(
+            await pages(options, () => service.setFavourite('b', false)),
+        ).toEqual(['e b', 'loose']);
     });
 
     it('returns the total and the categories of each item', async () => {

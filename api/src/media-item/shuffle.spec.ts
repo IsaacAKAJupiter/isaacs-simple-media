@@ -154,6 +154,27 @@ describe('MediaItemService.shuffle', () => {
         expect(await shuffle({ includeTags: [99] })).toEqual([]);
     });
 
+    it('keeps favourites apart, outside the trash', async () => {
+        for (const id of ['cat', 'dog', 'trashed']) {
+            await service.setFavourite(id, true);
+        }
+        const favouriteIDs = async () =>
+            (await service.favourites()).map((i) => i.id).sort();
+        expect(await favouriteIDs()).toEqual(['cat', 'dog']);
+        expect(await shuffle({ favourites: true })).toEqual(['cat', 'dog']);
+        expect(
+            await shuffle({ favourites: true, includeCategories: ['cats'] }),
+        ).toEqual(['cat']);
+        expect(await shuffle({ favourites: false })).toHaveLength(5);
+
+        await service.setFavourite('dog', false);
+        await service.incrementViews('cat');
+        expect(await favouriteIDs()).toEqual(['cat']);
+        await expect(service.setFavourite('nope', true)).rejects.toThrow(
+            'No item.',
+        );
+    });
+
     it('lets excluding win over including', async () => {
         expect(await shuffle({ excludeCategories: ['cars'] })).toEqual([
             'cat',

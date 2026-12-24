@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
+import 'package:isaacs_simple_media_mobile/routes/duplicates.dart';
 import 'package:isaacs_simple_media_mobile/routes/provision.dart';
 import 'package:isaacs_simple_media_mobile/routes/trash.dart';
 import 'package:isaacs_simple_media_mobile/show_shuffle.dart';
@@ -60,6 +61,18 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
         title: const Text('Categories'),
         actions: [
           IconButton(
+            tooltip: 'Duplicates',
+            icon: const Icon(Icons.copy_outlined),
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const DuplicatesRoute(),
+                ),
+              );
+              if (mounted) await _getCategories();
+            },
+          ),
+          IconButton(
             tooltip: 'Trash',
             icon: const Icon(Icons.delete_outline),
             onPressed: () async {
@@ -87,7 +100,7 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
                 await _getCategoryTags();
               },
               child: ListView.builder(
-                itemCount: filteredCategories.length + 4,
+                itemCount: filteredCategories.length + 5,
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     return buildTags();
@@ -105,7 +118,15 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
                     return CategoryCard(category: null, onReturn: _refresh);
                   }
 
-                  final category = filteredCategories[index - 4];
+                  if (index == 4) {
+                    return CategoryCard(
+                      category: null,
+                      favourites: true,
+                      onReturn: _refresh,
+                    );
+                  }
+
+                  final category = filteredCategories[index - 5];
                   return CategoryCard(
                     category: category,
                     onReturn: _refresh,

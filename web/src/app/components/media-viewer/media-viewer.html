@@ -9,9 +9,79 @@
         &times;
       </button>
 
+      <div class="absolute top-4 right-16 z-20 flex items-center gap-2">
+        <button
+          (click)="toggleFavourite()"
+          aria-label="Favourite"
+          [attr.aria-pressed]="favourite()"
+          class="cursor-pointer p-2 bg-black/40 hover:bg-black/70 rounded-full"
+          [class]="favourite() ? 'text-red-500' : 'text-white'"
+        >
+          <!-- Tabler icon: heart -->
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+            class="h-6 w-6"
+            [attr.fill]="favourite() ? 'currentColor' : 'none'"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+          >
+            <path
+              d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"
+            />
+          </svg>
+        </button>
+        @if (items().length > 1) {
+          <button
+            (click)="togglePlaying()"
+            [attr.aria-label]="playing() ? 'Pause slideshow' : 'Play slideshow'"
+            class="cursor-pointer p-2 text-white bg-black/40 hover:bg-black/70 rounded-full"
+          >
+            <!-- Tabler icons: player-pause, player-play -->
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+              class="h-6 w-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+            >
+              @if (playing()) {
+                <path
+                  d="M6 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"
+                />
+                <path
+                  d="M14 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"
+                />
+              } @else {
+                <path d="M7 4v16l13 -8z" />
+              }
+            </svg>
+          </button>
+          <select
+            #secondsSelect
+            aria-label="Time per picture"
+            class="cursor-pointer text-white bg-black/40 rounded p-2 outline-none"
+            (change)="setSeconds(secondsSelect.value)"
+          >
+            @for (option of slideshowSeconds; track option) {
+              <option class="text-black" [value]="option" [selected]="option === seconds()">
+                {{ option }}s
+              </option>
+            }
+          </select>
+        }
+      </div>
+
       @if (showCategories()) {
         <p
-          class="absolute top-4 left-4 right-16 z-20 text-white text-lg font-bold truncate drop-shadow-lg pointer-events-none"
+          class="absolute top-4 left-4 right-60 z-20 text-white text-lg font-bold truncate drop-shadow-lg pointer-events-none"
         >
           {{ categoryNames() }}
         </p>
@@ -72,6 +142,8 @@
           [src]="mediaURL()"
           [alt]="mediaItem.fileName"
           class="object-contain max-w-full max-h-full rounded-lg"
+          (load)="timed.set(true)"
+          (error)="timed.set(true)"
           onclick="return false;"
           (click)="$event.preventDefault(); $event.stopImmediatePropagation()"
         />
@@ -83,7 +155,9 @@
             controls
             playsinline
             autoplay
-            loop
+            [loop]="!playing() || items().length < 2"
+            (ended)="onVideoEnded()"
+            (error)="timed.set(true)"
             preload="none"
           ></video>
         </div>
