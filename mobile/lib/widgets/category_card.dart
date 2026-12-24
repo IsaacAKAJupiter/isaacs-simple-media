@@ -9,6 +9,12 @@ class CategoryCard extends StatelessWidget {
   /// Whether this is the card for the favourites, without a [category].
   final bool favourites;
 
+  /// The last played video, if this is the card for unfinished ones.
+  final MediaItemDto? watching;
+
+  /// How many unfinished videos there are.
+  final num watchingCount;
+
   /// Called when the user picks Delete from the card's menu. The menu is hidden
   /// without it.
   final VoidCallback? onDelete;
@@ -24,6 +30,8 @@ class CategoryCard extends StatelessWidget {
     super.key,
     required this.category,
     this.favourites = false,
+    this.watching,
+    this.watchingCount = 0,
     this.onDelete,
     this.onTrashAll,
     this.onReturn,
@@ -32,8 +40,16 @@ class CategoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name =
-        category?.name ?? (favourites ? 'Favourites' : 'Uncategorised');
-    final description = category?.description?.asString ?? '';
+        category?.name ??
+        (watching != null
+            ? 'Continue watching'
+            : favourites
+            ? 'Favourites'
+            : 'Uncategorised');
+    final description = watching != null
+        ? '$watchingCount unfinished '
+              '${watchingCount == 1 ? 'video' : 'videos'}'
+        : category?.description?.asString ?? '';
     final tags = category?.tags?.toList() ?? [];
 
     return Card(
@@ -48,6 +64,7 @@ class CategoryCard extends StatelessWidget {
               builder: (context) => MediaGridRoute(
                 categoryID: category?.id,
                 favourites: favourites,
+                watching: watching != null,
                 title: name,
               ),
             ),
@@ -60,7 +77,7 @@ class CategoryCard extends StatelessWidget {
               aspectRatio: 16 / 9,
               child: Container(
                 color: Colors.grey.shade800,
-                child: _buildThumbnail(category?.thumbnail),
+                child: _buildThumbnail(watching ?? category?.thumbnail),
               ),
             ),
             Positioned.fill(

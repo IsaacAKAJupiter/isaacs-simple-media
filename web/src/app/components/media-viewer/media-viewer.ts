@@ -14,9 +14,12 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import HLS from 'hls.js';
 import { MediaItemApi, MediaItemDto } from '../../../../typescript-axios';
 import { ConfigService } from '../../services/config';
+import { MediaURLService } from '../../services/media-url';
+import { PlaybackService } from '../../services/playback';
 
 /** How long a slideshow can show each picture, in seconds. */
 export const SLIDESHOW_SECONDS = [3, 5, 10, 30];
@@ -29,7 +32,7 @@ const END_MARGIN = 5;
 /** Shows a list of media one at a time, with buttons and arrow keys to move. */
 @Component({
   selector: 'app-media-viewer',
-  imports: [],
+  imports: [RouterLink],
   templateUrl: './media-viewer.html',
   styleUrl: './media-viewer.css',
   host: { '(document:keydown)': 'onKeydown($event)' },
@@ -37,6 +40,8 @@ const END_MARGIN = 5;
 export class MediaViewer implements OnInit, OnDestroy {
   private readonly configService = inject(ConfigService);
   private readonly platformID = inject(PLATFORM_ID);
+  private readonly playbackService = inject(PlaybackService);
+  readonly mediaURLService = inject(MediaURLService);
 
   readonly items = input.required<MediaItemDto[]>();
   readonly startIndex = input(0);
@@ -59,9 +64,16 @@ export class MediaViewer implements OnInit, OnDestroy {
   readonly hlsURL = computed(
     () => `${this.configService.getBaseURL()}/static/hls/${this.mediaItem()?.id}/stream.m3u8`,
   );
-  readonly categoryNames = computed(
-    () => (this.mediaItem()?.categories ?? []).map((c) => c.name).join(', ') || 'Uncategorised',
-  );
+  readonly categoryLinks = computed(() => {
+    const categories = (this.mediaItem()?.categories ?? []).map((c) => ({
+      name: c.name,
+      thumbnail: c.thumbnail,
+      link: ['/category', c.id],
+    }));
+    return categories.length > 0
+      ? categories
+      : [{ name: 'Uncategorised', thumbnail: null, link: ['/uncategorised'] }];
+  });
 
   readonly favourite = linkedSignal(() => !!this.mediaItem()?.favourite);
 
@@ -79,6 +91,8 @@ export class MediaViewer implements OnInit, OnDestroy {
 
   readonly videoPlayer = viewChild<ElementRef<HTMLVideoElement>>('videoPlayer');
 
+  private stopTracking?: () => void;
+
   constructor() {
     effect(() => {
       if (this.index() >= this.items().length - END_MARGIN) this.nearEnd.emit();
@@ -95,9 +109,13 @@ export class MediaViewer implements OnInit, OnDestroy {
 
     effect((onCleanup) => {
       const video = this.videoPlayer()?.nativeElement;
+      const item = this.mediaItem();
       const url = this.hlsURL();
-      if (!video) return;
+      if (!video || !item) return;
 
+      const stopTracking = this.playbackService.track(item, video);
+      this.stopTracking = stopTracking;
+      onCleanup(stopTracking);
       if (HLS.isSupported()) {
         const hls = new HLS();
         hls.on(HLS.Events.ERROR, (_, data) => {
@@ -122,6 +140,12 @@ export class MediaViewer implements OnInit, OnDestroy {
     if (!isPlatformBrowser(this.platformID)) return;
 
     document.body.classList.remove('overflow-hidden');
+  }
+
+  /** Closes, after starting to save the position so that the page can wait for it. */
+  leave() {
+    this.stopTracking?.();
+    this.close.emit();
   }
 
   move(by: number) {
@@ -173,7 +197,7 @@ export class MediaViewer implements OnInit, OnDestroy {
 
   onKeydown(event: KeyboardEvent) {
     if (event.key === 'Escape') {
-      this.close.emit();
+      this.leave();
       return;
     }
 

@@ -2,7 +2,7 @@
   <div class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
     <div class="relative w-full h-full flex items-center justify-center p-4">
       <button
-        (click)="close.emit()"
+        (click)="leave()"
         aria-label="Close"
         class="cursor-pointer absolute top-4 right-4 text-white text-4xl font-bold z-20"
       >
@@ -80,11 +80,33 @@
       </div>
 
       @if (showCategories()) {
-        <p
-          class="absolute top-4 left-4 right-60 z-20 text-white text-lg font-bold truncate drop-shadow-lg pointer-events-none"
+        <ul
+          class="absolute top-3 left-4 right-60 z-20 flex flex-wrap gap-2 max-h-24 overflow-y-auto"
+          aria-label="Categories"
         >
-          {{ categoryNames() }}
-        </p>
+          @for (category of categoryLinks(); track category.link.join('/')) {
+            <li class="max-w-full">
+              <a
+                [routerLink]="category.link"
+                [title]="'Open ' + category.name"
+                (click)="leave()"
+                class="flex items-center gap-2 p-1 pr-3 rounded-full text-white font-bold bg-black/40 hover:bg-black/70"
+              >
+                @if (category.thumbnail; as thumbnail) {
+                  <img
+                    [src]="mediaURLService.thumbnail(thumbnail)"
+                    (error)="mediaURLService.useOriginal($event, thumbnail)"
+                    alt=""
+                    class="w-8 h-8 shrink-0 rounded-full object-cover"
+                  />
+                } @else {
+                  <span class="w-1 h-8"></span>
+                }
+                <span class="truncate">{{ category.name }}</span>
+              </a>
+            </li>
+          }
+        </ul>
       }
 
       @if (items()[index() - 1]) {

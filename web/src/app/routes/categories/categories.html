@@ -413,6 +413,31 @@
 
     @if (categories(); as categories) {
       <ul class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        @if (watching(); as watching) {
+          <li class="bg-gray-800 rounded-lg shadow-lg overflow-hidden">
+            <div class="relative">
+              <a [routerLink]="['/continue-watching']">
+                <div class="aspect-video bg-gray-700">
+                  <img
+                    [src]="mediaURLService.thumbnail(watching.latest)"
+                    alt=""
+                    class="w-full h-full object-cover"
+                  />
+                </div>
+                <div
+                  class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-4"
+                >
+                  <h3 class="text-xl font-bold text-white">Continue Watching</h3>
+                  <p class="text-gray-300 text-sm mt-1">
+                    {{ watching.total }} unfinished
+                    {{ watching.total === 1 ? 'video' : 'videos' }}
+                  </p>
+                </div>
+              </a>
+            </div>
+          </li>
+        }
+
         <li class="bg-gray-800 rounded-lg shadow-lg overflow-hidden">
           <div class="relative">
             <a [routerLink]="['/uncategorised']">
@@ -606,6 +631,6 @@
   <app-media-viewer
     [items]="items"
     [showCategories]="true"
-    (close)="shuffled.set(null)"
+    (close)="closeShuffled()"
   ></app-media-viewer>
 }

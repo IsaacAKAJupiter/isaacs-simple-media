@@ -10,6 +10,8 @@ Future<void> showShuffle(
   void Function(String id)? onTrashed,
   void Function(String id)? onRestored,
   void Function(MediaItemDto item)? onFavouriteChanged,
+  void Function(MediaItemDto item)? onPlaybackChanged,
+  String? currentCategoryID,
 }) async {
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
@@ -55,6 +57,8 @@ Future<void> showShuffle(
         onTrashed: onTrashed,
         onRestored: onRestored,
         onFavouriteChanged: onFavouriteChanged,
+        onPlaybackChanged: onPlaybackChanged,
+        currentCategoryID: currentCategoryID,
       ),
     ),
   );

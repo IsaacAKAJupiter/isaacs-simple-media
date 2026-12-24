@@ -10,7 +10,7 @@ export enum MediaSort {
 }
 
 export interface MediaPageOptions {
-    /** A category ID, UNCATEGORISED, FAVOURITES or ALL. */
+    /** A category ID, UNCATEGORISED, FAVOURITES, CONTINUE_WATCHING or ALL. */
     category: string;
     sort?: MediaSort;
     /** The nextCursor of the page before. */
@@ -37,6 +37,12 @@ export const SORTS: Record<
     [MediaSort.Name]: { value: 'LOWER(item.file_name)', direction: 'ASC' },
     [MediaSort.Largest]: { value: 'item.size', direction: 'DESC' },
 };
+
+/** The order of CONTINUE_WATCHING. */
+export const LAST_PLAYED = {
+    value: 'item.played_at',
+    direction: 'DESC',
+} as const;
 
 /** The sorted columns of the last item of a page. */
 export interface PagePosition {

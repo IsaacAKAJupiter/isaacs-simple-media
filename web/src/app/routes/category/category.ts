@@ -29,6 +29,7 @@ import { MediaViewer } from '../../components/media-viewer/media-viewer';
 import { ConfigService } from '../../services/config';
 import { loadMediaSort, MEDIA_SORTS, saveMediaSort } from '../../services/media-sort';
 import { MediaURLService } from '../../services/media-url';
+import { PlaybackService } from '../../services/playback';
 import { ShuffleService, UNCATEGORISED } from '../../services/shuffle';
 import { UploadService } from '../../services/upload';
 
@@ -45,6 +46,7 @@ export class Category implements OnDestroy {
   private readonly configService = inject(ConfigService);
   private readonly uploadService = inject(UploadService);
   private readonly shuffleService = inject(ShuffleService);
+  private readonly playbackService = inject(PlaybackService);
   readonly mediaURLService = inject(MediaURLService);
 
   private masonryLib?: typeof Masonry;
@@ -52,6 +54,10 @@ export class Category implements OnDestroy {
 
   /** Whether this shows the favourites instead of a category. */
   readonly favourites = this.route.snapshot.routeConfig?.path === 'favourites';
+  /** Whether this shows the unfinished videos instead of a category. */
+  readonly watching = this.route.snapshot.routeConfig?.path === 'continue-watching';
+  /** What the API calls these, or null for a category or uncategorised media. */
+  readonly collection = this.favourites ? 'favourites' : this.watching ? 'continue-watching' : null;
   readonly categoryID = signal<string | null>(null);
   readonly category = signal<CategoryDto | null>(null);
   readonly shouldAddToViews = signal<boolean>(false);
@@ -166,6 +172,12 @@ export class Category implements OnDestroy {
     return item.mediaType.startsWith('video/');
   }
 
+  /** How much of an unfinished video was watched, in percent. */
+  progress(item: MediaItemDto) {
+    if (!item.playbackPosition || !item.playbackDuration) return null;
+    return (item.playbackPosition / item.playbackDuration) * 100;
+  }
+
   isGIF(item: MediaItemDto) {
     return item.mediaType === 'image/gif';
   }
@@ -208,7 +220,7 @@ export class Category implements OnDestroy {
     const loadID = this.loadID;
     try {
       const response = await this.mediaItemApi.mediaItemsPage(
-        this.favourites ? 'favourites' : (this.categoryID() ?? UNCATEGORISED),
+        this.collection ?? this.categoryID() ?? UNCATEGORISED,
         this.sort(),
         cursor ?? undefined,
       );
@@ -365,10 +377,10 @@ export class Category implements OnDestroy {
           if (removeResponse.status !== 200) throw new Error();
         }
 
-        // Favourites can be in the category already.
+        // These can be in the category already.
         const item = (this.mediaItems() ?? []).find((mi) => mi.id === i);
         const isIn = (item?.categories ?? []).some((c) => c.id === selectedCategory);
-        if (selectedCategory !== 'remove' && !(this.favourites && isIn)) {
+        if (selectedCategory !== 'remove' && !(this.collection && isIn)) {
           const addResponse = await this.mediaItemApi!.addMediaItemToCategory(i, {
             categoryID: selectedCategory,
           });
@@ -396,7 +408,7 @@ export class Category implements OnDestroy {
       alert(`Failed changing category for ${failedAmount} items.`);
     }
 
-    if (!this.favourites) {
+    if (!this.collection) {
       this.removeItems(successIDs);
       return;
     }
@@ -433,12 +445,33 @@ export class Category implements OnDestroy {
     else this.checkedMediaItems.set(new Set());
   }
 
-  closeViewer() {
+  /** Takes the checked videos off the list of unfinished ones. */
+  async forgetPlayback() {
+    if (!this.mediaItemApi) return;
+
+    const ids = Array.from(this.checkedMediaItems());
+    const results = await Promise.allSettled(ids.map((id) => this.mediaItemApi!.clearPlayback(id)));
+    const removedIDs = new Set(ids.filter((_, i) => results[i].status === 'fulfilled'));
+    const failedAmount = ids.length - removedIDs.size;
+    if (failedAmount > 0) alert(`Failed removing ${failedAmount} items.`);
+    this.removeItems(removedIDs);
+  }
+
+  async closeViewer() {
     const viewed = this.viewer()?.items ?? [];
     this.viewer.set(null);
     // Items without a heart stay until now, so that a misclick can be undone.
     const removedIDs = new Set(viewed.filter((i) => !i.favourite).map((i) => i.id));
     if (this.favourites && removedIDs.size > 0) this.removeItems(removedIDs);
+
+    if (!viewed.some((i) => this.isVideo(i))) return;
+    // Then the items have their new positions, which the grid shows.
+    await this.playbackService.settled();
+    const finishedIDs = new Set(
+      (this.mediaItems() ?? []).filter((i) => !i.playbackPosition).map((i) => i.id),
+    );
+    if (this.watching && finishedIDs.size > 0) this.removeItems(finishedIDs);
+    else this.mediaItems.update((items) => items && [...items]);
   }
 
   selectMedia(item: MediaItemDto) {

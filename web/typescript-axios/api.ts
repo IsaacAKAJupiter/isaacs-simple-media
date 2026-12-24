@@ -427,6 +427,18 @@ export interface MediaItemDto {
      */
     'favourite'?: boolean;
     /**
+     * Where to go on with a video, in seconds. Null if it is unwatched or finished.
+     * @type {number}
+     * @memberof MediaItemDto
+     */
+    'playbackPosition'?: number | null;
+    /**
+     * How long the video is, if there is a playbackPosition.
+     * @type {number}
+     * @memberof MediaItemDto
+     */
+    'playbackDuration'?: number | null;
+    /**
      * The categories this media item belongs to.
      * @type {Array<CategoryDto>}
      * @memberof MediaItemDto
@@ -531,6 +543,25 @@ export interface PatchCategoryDto {
      * @memberof PatchCategoryDto
      */
     'mediaItems'?: Array<MediaItemDto> | null;
+}
+/**
+ *
+ * @export
+ * @interface PlaybackDto
+ */
+export interface PlaybackDto {
+    /**
+     * How far the video was watched, in seconds.
+     * @type {number}
+     * @memberof PlaybackDto
+     */
+    'position': number;
+    /**
+     * How long the video is, in seconds.
+     * @type {number}
+     * @memberof PlaybackDto
+     */
+    'duration': number;
 }
 
 /**
@@ -2273,6 +2304,80 @@ export const MediaItemApiAxiosParamCreator = function (configuration?: Configura
             };
         },
         /**
+         * Forgets it instead if the video is short, has barely started or is finished.
+         * @summary Save how far a video was watched.
+         * @param {string} id The UUID of the media item.
+         * @param {PlaybackDto} playbackDto How far it was watched.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        savePlayback: async (id: string, playbackDto: PlaybackDto, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('savePlayback', 'id', id)
+            // verify required parameter 'playbackDto' is not null or undefined
+            assertParamExists('savePlayback', 'playbackDto', playbackDto)
+            const localVarPath = `/media-item/{id}/playback`
+                .replace(`{${"id"}}`, encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(playbackDto, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Forget how far a video was watched.
+         * @param {string} id The UUID of the media item.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        clearPlayback: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('clearPlayback', 'id', id)
+            const localVarPath = `/media-item/{id}/playback`
+                .replace(`{${"id"}}`, encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 
          * @summary Move a media item to the recycle bin (soft delete)
          * @param {string} id The UUID of the media item.
@@ -2413,8 +2518,8 @@ export const MediaItemApiAxiosParamCreator = function (configuration?: Configura
         /**
          * 
          * @summary Get a page of the media items in a category.
-         * @param {string} category A category ID, uncategorised, favourites or all.
-         * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed.
+         * @param {string} category A category ID, uncategorised, favourites, continue-watching or all.
+         * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed. Has no effect on continue-watching.
          * @param {string} [cursor] The nextCursor of the page before, with the same sort.
          * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
          * @param {*} [options] Override http request option.
@@ -2689,6 +2794,33 @@ export const MediaItemApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Forgets it instead if the video is short, has barely started or is finished.
+         * @summary Save how far a video was watched.
+         * @param {string} id The UUID of the media item.
+         * @param {PlaybackDto} playbackDto How far it was watched.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async savePlayback(id: string, playbackDto: PlaybackDto, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<MediaItemDto>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.savePlayback(id, playbackDto, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MediaItemApi.savePlayback']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Forget how far a video was watched.
+         * @param {string} id The UUID of the media item.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async clearPlayback(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<MediaItemDto>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.clearPlayback(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MediaItemApi.clearPlayback']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 
          * @summary Move a media item to the recycle bin (soft delete)
          * @param {string} id The UUID of the media item.
@@ -2743,8 +2875,8 @@ export const MediaItemApiFp = function(configuration?: Configuration) {
         /**
          * 
          * @summary Get a page of the media items in a category.
-         * @param {string} category A category ID, uncategorised, favourites or all.
-         * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed.
+         * @param {string} category A category ID, uncategorised, favourites, continue-watching or all.
+         * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed. Has no effect on continue-watching.
          * @param {string} [cursor] The nextCursor of the page before, with the same sort.
          * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
          * @param {*} [options] Override http request option.
@@ -2891,6 +3023,27 @@ export const MediaItemApiFactory = function (configuration?: Configuration, base
             return localVarFp.incrementViews(id, options).then((request) => request(axios, basePath));
         },
         /**
+         * Forgets it instead if the video is short, has barely started or is finished.
+         * @summary Save how far a video was watched.
+         * @param {string} id The UUID of the media item.
+         * @param {PlaybackDto} playbackDto How far it was watched.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        savePlayback(id: string, playbackDto: PlaybackDto, options?: RawAxiosRequestConfig): AxiosPromise<MediaItemDto> {
+            return localVarFp.savePlayback(id, playbackDto, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Forget how far a video was watched.
+         * @param {string} id The UUID of the media item.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        clearPlayback(id: string, options?: RawAxiosRequestConfig): AxiosPromise<MediaItemDto> {
+            return localVarFp.clearPlayback(id, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 
          * @summary Move a media item to the recycle bin (soft delete)
          * @param {string} id The UUID of the media item.
@@ -2933,8 +3086,8 @@ export const MediaItemApiFactory = function (configuration?: Configuration, base
         /**
          * 
          * @summary Get a page of the media items in a category.
-         * @param {string} category A category ID, uncategorised, favourites or all.
-         * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed.
+         * @param {string} category A category ID, uncategorised, favourites, continue-watching or all.
+         * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed. Has no effect on continue-watching.
          * @param {string} [cursor] The nextCursor of the page before, with the same sort.
          * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
          * @param {*} [options] Override http request option.
@@ -3085,6 +3238,31 @@ export class MediaItemApi extends BaseAPI {
     }
 
     /**
+     * Forgets it instead if the video is short, has barely started or is finished.
+     * @summary Save how far a video was watched.
+     * @param {string} id The UUID of the media item.
+     * @param {PlaybackDto} playbackDto How far it was watched.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof MediaItemApi
+     */
+    public savePlayback(id: string, playbackDto: PlaybackDto, options?: RawAxiosRequestConfig) {
+        return MediaItemApiFp(this.configuration).savePlayback(id, playbackDto, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Forget how far a video was watched.
+     * @param {string} id The UUID of the media item.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof MediaItemApi
+     */
+    public clearPlayback(id: string, options?: RawAxiosRequestConfig) {
+        return MediaItemApiFp(this.configuration).clearPlayback(id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 
      * @summary Move a media item to the recycle bin (soft delete)
      * @param {string} id The UUID of the media item.
@@ -3135,8 +3313,8 @@ export class MediaItemApi extends BaseAPI {
     /**
      * 
      * @summary Get a page of the media items in a category.
-     * @param {string} category A category ID, uncategorised, favourites or all.
-     * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed.
+     * @param {string} category A category ID, uncategorised, favourites, continue-watching or all.
+     * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed. Has no effect on continue-watching.
      * @param {string} [cursor] The nextCursor of the page before, with the same sort.
      * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
      * @param {*} [options] Override http request option.

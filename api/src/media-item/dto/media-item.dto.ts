@@ -70,6 +70,25 @@ export class MediaItemDto {
     favourite!: boolean;
 
     @ApiProperty({
+        example: 754.2,
+        description:
+            'Where to go on with a video, in seconds. Null if it is unwatched or finished.',
+        type: Number,
+        nullable: true,
+        required: false,
+    })
+    playbackPosition!: number | null;
+
+    @ApiProperty({
+        example: 3600,
+        description: 'How long the video is, if there is a playbackPosition.',
+        type: Number,
+        nullable: true,
+        required: false,
+    })
+    playbackDuration!: number | null;
+
+    @ApiProperty({
         description: 'The categories this media item belongs to.',
         type: () => [CategoryDto],
     })

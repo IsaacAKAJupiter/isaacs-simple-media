@@ -16,6 +16,12 @@ export const UNCATEGORISED = 'uncategorised';
 /** Stands for the favourites where a page takes a category ID. */
 export const FAVOURITES = 'favourites';
 
+/**
+ * Stands for unfinished videos where a page takes a category ID. They are always
+ * sorted by when they were played.
+ */
+export const CONTINUE_WATCHING = 'continue-watching';
+
 /** Stands for all media where a page takes a category ID. */
 export const ALL = 'all';
 

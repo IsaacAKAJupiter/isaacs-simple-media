@@ -25,6 +25,8 @@ part 'media_item_dto.g.dart';
 /// * [recycledAt] - If set, the item is considered in the trash.
 /// * [views] - The number of times this media item has been viewed.
 /// * [favourite] - Whether the media item is one of the favourites.
+/// * [playbackPosition] - Where to go on with a video, in seconds. Null if it is unwatched or finished.
+/// * [playbackDuration] - How long the video is, if there is a playbackPosition.
 /// * [categories] - The categories this media item belongs to.
 @BuiltValue()
 abstract class MediaItemDto implements Built<MediaItemDto, MediaItemDtoBuilder> {
@@ -70,6 +72,14 @@ abstract class MediaItemDto implements Built<MediaItemDto, MediaItemDtoBuilder> 
   /// Whether the media item is one of the favourites.
   @BuiltValueField(wireName: r'favourite')
   bool? get favourite;
+
+  /// Where to go on with a video, in seconds. Null if it is unwatched or finished.
+  @BuiltValueField(wireName: r'playbackPosition')
+  num? get playbackPosition;
+
+  /// How long the video is, if there is a playbackPosition.
+  @BuiltValueField(wireName: r'playbackDuration')
+  num? get playbackDuration;
 
   /// The categories this media item belongs to.
   @BuiltValueField(wireName: r'categories')
@@ -153,6 +163,20 @@ class _$MediaItemDtoSerializer implements PrimitiveSerializer<MediaItemDto> {
       yield serializers.serialize(
         object.favourite,
         specifiedType: const FullType(bool),
+      );
+    }
+    if (object.playbackPosition != null) {
+      yield r'playbackPosition';
+      yield serializers.serialize(
+        object.playbackPosition,
+        specifiedType: const FullType.nullable(num),
+      );
+    }
+    if (object.playbackDuration != null) {
+      yield r'playbackDuration';
+      yield serializers.serialize(
+        object.playbackDuration,
+        specifiedType: const FullType.nullable(num),
       );
     }
     yield r'categories';
@@ -261,6 +285,22 @@ class _$MediaItemDtoSerializer implements PrimitiveSerializer<MediaItemDto> {
             specifiedType: const FullType(bool),
           ) as bool;
           result.favourite = valueDes;
+          break;
+        case r'playbackPosition':
+          final valueDes = serializers.deserialize(
+            value,
+            specifiedType: const FullType.nullable(num),
+          ) as num?;
+          if (valueDes == null) continue;
+          result.playbackPosition = valueDes;
+          break;
+        case r'playbackDuration':
+          final valueDes = serializers.deserialize(
+            value,
+            specifiedType: const FullType.nullable(num),
+          ) as num?;
+          if (valueDes == null) continue;
+          result.playbackDuration = valueDes;
           break;
         case r'categories':
           final valueDes = serializers.deserialize(

@@ -31,6 +31,7 @@ import 'package:openapi/src/model/media_item_dto.dart';
 import 'package:openapi/src/model/media_page_dto.dart';
 import 'package:openapi/src/model/media_total_dto.dart';
 import 'package:openapi/src/model/patch_category_dto.dart';
+import 'package:openapi/src/model/playback_dto.dart';
 
 part 'serializers.g.dart';
 
@@ -52,6 +53,7 @@ part 'serializers.g.dart';
   MediaPageDto,
   MediaTotalDto,
   PatchCategoryDto,
+  PlaybackDto,
 ])
 Serializers serializers = (_$serializers.toBuilder()
       ..addBuilderFactory(

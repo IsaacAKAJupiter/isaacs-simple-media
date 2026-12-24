@@ -25,6 +25,14 @@ class _MediaGridItemState extends State<MediaGridItem>
   @override
   bool get wantKeepAlive => true;
 
+  /// How much of an unfinished video was watched, from 0 to 1.
+  double? get _progress {
+    final position = widget.item.playbackPosition;
+    final duration = widget.item.playbackDuration;
+    if (position == null || duration == null || duration <= 0) return null;
+    return position / duration;
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -55,6 +63,17 @@ class _MediaGridItemState extends State<MediaGridItem>
                     color: Colors.white,
                     size: 16,
                   ),
+                ),
+              ),
+            if (_progress case final progress?)
+              Positioned(
+                left: 4,
+                right: 4,
+                bottom: 4,
+                child: LinearProgressIndicator(
+                  value: progress,
+                  semanticsLabel: 'Watched',
+                  backgroundColor: Colors.black.withValues(alpha: 0.6),
                 ),
               ),
             if (widget.selected)

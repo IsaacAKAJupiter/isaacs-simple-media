@@ -24,6 +24,7 @@ Serializers _$serializers = (Serializers().toBuilder()
       ..add(MediaPageDto.serializer)
       ..add(MediaTotalDto.serializer)
       ..add(PatchCategoryDto.serializer)
+      ..add(PlaybackDto.serializer)
       ..addBuilderFactory(
           const FullType(BuiltList, const [const FullType(CategoryStatsDto)]),
           () => ListBuilder<CategoryStatsDto>())

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
 import 'package:isaacs_simple_media_mobile/media_sort.dart';
+import 'package:isaacs_simple_media_mobile/playback.dart';
 import 'package:isaacs_simple_media_mobile/routes/media_viewer.dart';
 import 'package:isaacs_simple_media_mobile/routes/quick_sort.dart';
 import 'package:isaacs_simple_media_mobile/routes/upload.dart';
@@ -26,6 +27,7 @@ class MediaGridRoute extends StatefulWidget {
     super.key,
     this.categoryID,
     this.favourites = false,
+    this.watching = false,
     required this.title,
   });
 
@@ -33,6 +35,9 @@ class MediaGridRoute extends StatefulWidget {
 
   /// Whether to show the favourites instead of a category.
   final bool favourites;
+
+  /// Whether to show the unfinished videos instead of a category.
+  final bool watching;
   final String title;
 
   @override
@@ -40,6 +45,9 @@ class MediaGridRoute extends StatefulWidget {
 }
 
 class _MediaGridRouteState extends State<MediaGridRoute> {
+  /// Whether this shows media from any category.
+  bool get _isCollection => widget.favourites || widget.watching;
+
   /// The items loaded so far.
   List<MediaItemDto>? _items;
 
@@ -108,6 +116,8 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
     final response = await mediaItemsApi.mediaItemsPage(
       category: widget.favourites
           ? 'favourites'
+          : widget.watching
+          ? continueWatchingID
           : widget.categoryID ?? uncategorisedID,
       sort: _sort,
       cursor: cursor,
@@ -157,6 +167,7 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
   List<MediaItemDto> get _visibleItems => (_items ?? [])
       .where((item) => !_trashedIDs.contains(item.id))
       .where((item) => !widget.favourites || (item.favourite ?? false))
+      .where((item) => !widget.watching || item.playbackPosition != null)
       .toList();
 
   @override
@@ -187,36 +198,39 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
               ? _buildSelectionActions()
               : [
                   if (widget.categoryID == null &&
-                      !widget.favourites &&
+                      !_isCollection &&
                       items.isNotEmpty)
                     TextButton(
                       onPressed: _quickSort,
                       child: const Text('Quick sort'),
                     ),
-                  if (!widget.favourites)
+                  if (!_isCollection)
                     IconButton(
                       tooltip: 'Upload',
                       icon: const Icon(Icons.upload),
                       onPressed: _upload,
                     ),
-                  IconButton(
-                    tooltip: 'Shuffle',
-                    icon: const Icon(Icons.shuffle),
-                    onPressed: _shuffle,
-                  ),
-                  PopupMenuButton<String>(
-                    tooltip: 'Sort',
-                    icon: const Icon(Icons.sort),
-                    onSelected: _changeSort,
-                    itemBuilder: (context) => [
-                      for (final MapEntry(:key, :value) in mediaSorts.entries)
-                        CheckedPopupMenuItem(
-                          value: key,
-                          checked: key == _sort,
-                          child: Text(value),
-                        ),
-                    ],
-                  ),
+                  if (!widget.watching)
+                    IconButton(
+                      tooltip: 'Shuffle',
+                      icon: const Icon(Icons.shuffle),
+                      onPressed: _shuffle,
+                    ),
+                  // Unfinished videos are always sorted by when they were played.
+                  if (!widget.watching)
+                    PopupMenuButton<String>(
+                      tooltip: 'Sort',
+                      icon: const Icon(Icons.sort),
+                      onSelected: _changeSort,
+                      itemBuilder: (context) => [
+                        for (final MapEntry(:key, :value) in mediaSorts.entries)
+                          CheckedPopupMenuItem(
+                            value: key,
+                            checked: key == _sort,
+                            child: Text(value),
+                          ),
+                      ],
+                    ),
                 ],
           bottom: _isWorking
               ? const PreferredSize(
@@ -248,6 +262,11 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
         tooltip: 'More actions',
         enabled: !_isWorking,
         itemBuilder: (context) => [
+          if (widget.watching)
+            PopupMenuItem(
+              onTap: _forgetSelectedPlayback,
+              child: const Text('Remove from continue watching'),
+            ),
           PopupMenuItem(
             onTap: () => _setSelectedFavourite(!widget.favourites),
             child: Text(
@@ -257,10 +276,8 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
             ),
           ),
           PopupMenuItem(
-            onTap: () => _addSelectedToCategory(move: !widget.favourites),
-            child: Text(
-              widget.favourites ? 'Add to category' : 'Move to category',
-            ),
+            onTap: () => _addSelectedToCategory(move: !_isCollection),
+            child: Text(_isCollection ? 'Add to category' : 'Move to category'),
           ),
           if (inCategory) ...[
             PopupMenuItem(
@@ -295,7 +312,11 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
       _loadMoreAfterBuild();
       return Center(
         child: _nextCursor == null
-            ? const Text('No media items found.')
+            ? Text(
+                widget.watching
+                    ? 'No unfinished videos.'
+                    : 'No media items found.',
+              )
             : _buildLoadingMore(),
       );
     }
@@ -410,6 +431,10 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
           onTrashed: _onTrashed,
           onRestored: _onRestored,
           onFavouriteChanged: _onFavouriteChanged,
+          onPlaybackChanged: _onPlaybackChanged,
+          currentCategoryID: _isCollection
+              ? null
+              : widget.categoryID ?? uncategorisedID,
           loadMore: () async {
             await _loadMore();
             return _visibleItems;
@@ -436,6 +461,10 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
       onTrashed: _onTrashed,
       onRestored: _onRestored,
       onFavouriteChanged: _onFavouriteChanged,
+      onPlaybackChanged: _onPlaybackChanged,
+      currentCategoryID: _isCollection
+          ? null
+          : widget.categoryID ?? uncategorisedID,
     );
   }
 
@@ -465,14 +494,22 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
     if (mounted) setState(() => _trashedIDs.add(id));
   }
 
-  void _onFavouriteChanged(MediaItemDto changed) {
+  void _onFavouriteChanged(MediaItemDto changed) =>
+      _updateItem(changed.id, (b) => b.favourite = changed.favourite);
+
+  void _onPlaybackChanged(MediaItemDto changed) => _updateItem(
+    changed.id,
+    (b) => b
+      ..playbackPosition = changed.playbackPosition
+      ..playbackDuration = changed.playbackDuration,
+  );
+
+  void _updateItem(String id, void Function(MediaItemDtoBuilder b) update) {
     if (!mounted) return;
     setState(() {
       _items = [
         for (final item in _items ?? <MediaItemDto>[])
-          item.id == changed.id
-              ? item.rebuild((b) => b..favourite = changed.favourite)
-              : item,
+          item.id == id ? item.rebuild(update) : item,
       ];
     });
   }
@@ -533,12 +570,19 @@ class _MediaGridRouteState extends State<MediaGridRoute> {
     );
   }
 
+  Future<void> _forgetSelectedPlayback() {
+    return _runForSelected(
+      (item) => mediaItemsApi.clearPlayback(id: item.id),
+      failure: 'Failed removing some items',
+    );
+  }
+
   Future<void> _addSelectedToCategory({required bool move}) async {
     final target = await pickCategory(
       context,
       title: move
           ? 'Move to category'
-          : widget.favourites
+          : _isCollection
           ? 'Add to category'
           : 'Also add to category',
       excludeID: widget.categoryID,

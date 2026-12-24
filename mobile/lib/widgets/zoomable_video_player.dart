@@ -2,19 +2,39 @@ import 'dart:async';
 
 import 'package:chewie/chewie.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:isaacs_simple_media_mobile/playback.dart';
 import 'package:isaacs_simple_media_mobile/widgets/custom_chewie_controls.dart';
+import 'package:openapi/openapi.dart';
 import 'package:video_player/video_player.dart';
 
 class ZoomableVideoPlayer extends StatefulWidget {
+  /// Whose position to go on from and to save, or null to always start at the
+  /// beginning.
+  final MediaItemDto? item;
   final String videoUrl;
   final bool shouldPlay;
+  final bool looping;
   final void Function(bool isZoomed) onScaleChanged;
+
+  /// Called at the end of the video, unless it is [looping].
+  final VoidCallback? onEnded;
+
+  /// Called if the video can't be played.
+  final VoidCallback? onFailed;
+
+  /// Called with the item after saving how far it was watched.
+  final void Function(MediaItemDto item)? onPlaybackChanged;
 
   const ZoomableVideoPlayer({
     super.key,
+    this.item,
     required this.videoUrl,
     required this.shouldPlay,
+    this.looping = true,
     required this.onScaleChanged,
+    this.onEnded,
+    this.onFailed,
+    this.onPlaybackChanged,
   });
 
   @override
@@ -28,6 +48,12 @@ class _ZoomableVideoPlayerState extends State<ZoomableVideoPlayer> {
   bool _displayForwardSeek = false;
   bool _displayBackwardSeek = false;
   Timer? _seekTimer;
+  bool _failed = false;
+  bool _hasEnded = false;
+  late final PlaybackSaver? _playback = switch (widget.item) {
+    null => null,
+    final item => PlaybackSaver(item.id, onChanged: widget.onPlaybackChanged),
+  };
 
   @override
   void initState() {
@@ -46,15 +72,31 @@ class _ZoomableVideoPlayerState extends State<ZoomableVideoPlayer> {
     _videoPlayerController = VideoPlayerController.networkUrl(
       Uri.parse(widget.videoUrl),
     );
-    await _videoPlayerController.initialize();
+    final savedPosition = _playback?.load();
+    try {
+      await _videoPlayerController.initialize();
+      final position = await savedPosition ?? Duration.zero;
+      if (!mounted) return;
+      if (position > Duration.zero &&
+          position < _videoPlayerController.value.duration) {
+        await _videoPlayerController.seekTo(position);
+      }
+    } catch (e) {
+      debugPrint('Error opening ${widget.videoUrl}: $e');
+      if (!mounted) return;
+      setState(() => _failed = true);
+      widget.onFailed?.call();
+      return;
+    }
 
     if (mounted) {
+      _videoPlayerController.addListener(_onVideoChanged);
       setState(() {
         _chewieController = ChewieController(
           videoPlayerController: _videoPlayerController,
           aspectRatio: _videoPlayerController.value.aspectRatio,
           autoPlay: widget.shouldPlay,
-          looping: true,
+          looping: widget.looping,
           showControlsOnInitialize: false,
           allowedScreenSleep: false,
           customControls: const CustomChewieControls(),
@@ -63,9 +105,27 @@ class _ZoomableVideoPlayerState extends State<ZoomableVideoPlayer> {
     }
   }
 
+  void _onVideoChanged() {
+    final value = _videoPlayerController.value;
+    _playback?.update(
+      position: value.position,
+      duration: value.duration,
+      isPlaying: value.isPlaying,
+      isLooping: value.isLooping,
+    );
+    if (value.isCompleted && !_hasEnded && !value.isLooping) {
+      widget.onEnded?.call();
+    }
+    _hasEnded = value.isCompleted;
+  }
+
   @override
   void didUpdateWidget(covariant ZoomableVideoPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
+
+    if (widget.looping != oldWidget.looping) {
+      _videoPlayerController.setLooping(widget.looping);
+    }
 
     if (widget.shouldPlay != oldWidget.shouldPlay) {
       if (widget.shouldPlay && _chewieController?.isPlaying == false) {
@@ -80,6 +140,8 @@ class _ZoomableVideoPlayerState extends State<ZoomableVideoPlayer> {
   void dispose() {
     _transformationController.removeListener(_onScaleUpdate);
     _transformationController.dispose();
+    _videoPlayerController.removeListener(_onVideoChanged);
+    _playback?.stop();
     _videoPlayerController.dispose();
     _chewieController?.dispose();
     _seekTimer?.cancel();
@@ -163,6 +225,15 @@ class _ZoomableVideoPlayerState extends State<ZoomableVideoPlayer> {
 
   @override
   Widget build(BuildContext context) {
+    if (_failed) {
+      return const Center(
+        child: Text(
+          'This video could not be played.',
+          style: TextStyle(color: Colors.white),
+        ),
+      );
+    }
+
     return Center(
       child:
           _chewieController != null &&

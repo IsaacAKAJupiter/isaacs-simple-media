@@ -53,6 +53,7 @@ dependencies:
     gal: ^3.0.2
     path_provider: ^2.1.7
     mime: ^2.1.0
+    wakelock_plus: ^1.8.2
 
 dev_dependencies:
     flutter_test:

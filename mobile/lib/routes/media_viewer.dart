@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
+import 'package:isaacs_simple_media_mobile/routes/media_grid.dart';
+import 'package:isaacs_simple_media_mobile/shuffle_settings.dart';
+import 'package:isaacs_simple_media_mobile/slideshow_seconds.dart';
 import 'package:isaacs_simple_media_mobile/widgets/media_thumbnail.dart';
 import 'package:isaacs_simple_media_mobile/save_media.dart';
 import 'package:isaacs_simple_media_mobile/widgets/zoomable_video_player.dart';
 import 'package:openapi/openapi.dart';
 import 'package:photo_view/photo_view.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 /// How many items before the last one to start loading more.
 const _loadMoreMargin = 5;
@@ -21,6 +27,8 @@ class MediaViewerRoute extends StatefulWidget {
     this.onTrashed,
     this.onRestored,
     this.onFavouriteChanged,
+    this.onPlaybackChanged,
+    this.currentCategoryID,
     this.loadMore,
   });
 
@@ -40,6 +48,14 @@ class MediaViewerRoute extends StatefulWidget {
   /// Called with the changed item after it was added to the favourites or
   /// removed from them.
   final void Function(MediaItemDto item)? onFavouriteChanged;
+
+  /// Called with the changed item after saving how far a video was watched. This
+  /// can happen after the viewer has closed.
+  final void Function(MediaItemDto item)? onPlaybackChanged;
+
+  /// The category that the viewer was opened from, or [uncategorisedID]. Its
+  /// name closes the viewer instead of opening the category another time.
+  final String? currentCategoryID;
 
   /// Called near the end of the list, if there may be more items than
   /// [mediaItems]. Returns all items there are now, old and new.
@@ -63,6 +79,20 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
   };
   bool _isLoadingMore = false;
 
+  /// The videos that can't be played.
+  final Set<String> _failedIDs = {};
+
+  bool _isPlaying = false;
+  int _seconds = 5;
+  Timer? _slideTimer;
+
+  /// Goes up whenever the current item is timed again, which ends older waits.
+  int _slideTurn = 0;
+
+  /// The item that the slideshow is moving to, which adds no view.
+  int? _slideTarget;
+  late final AppLifecycleListener _lifecycleListener;
+
   final mediaItemsApi = MediaItemApi(ApiConfig.dio(), standardSerializers);
 
   void _onScaleChanged(bool isZoomed) {
@@ -80,10 +110,20 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
     _pageController = PageController(initialPage: _currentIndex);
     _incrementMediaItemViews(_currentIndex);
     _loadMoreIfNeeded();
+    _lifecycleListener = AppLifecycleListener(onHide: () => _setPlaying(false));
+    _loadSeconds();
+  }
+
+  Future<void> _loadSeconds() async {
+    final seconds = await loadSlideshowSeconds();
+    if (mounted) setState(() => _seconds = seconds);
   }
 
   @override
   void dispose() {
+    _slideTimer?.cancel();
+    if (_isPlaying) _keepScreenOn(false);
+    _lifecycleListener.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -106,6 +146,7 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
               iconTheme: const IconThemeData(color: Colors.white),
               actions: [
                 _buildFavouriteButton(currentItem),
+                _buildPlayButton(),
                 _buildMoreButton(currentItem),
               ],
             )
@@ -126,8 +167,10 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
                   _currentIndex = index;
                   _isZoomed = false;
                 });
-                _incrementMediaItemViews(index);
+                if (index != _slideTarget) _incrementMediaItemViews(index);
+                _slideTarget = null;
                 _loadMoreIfNeeded();
+                _timeCurrentItem();
               },
               itemBuilder: (context, index) {
                 final item = _mediaItems[index];
@@ -138,16 +181,24 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
                       '${ApiConfig.baseUrl}/static/hls/${item.id}/stream.m3u8';
                   return ZoomableVideoPlayer(
                     key: ValueKey('${item.id}_$index'),
+                    item: item,
                     videoUrl: hlsUrl,
                     shouldPlay: index == _currentIndex,
+                    looping: !_isPlaying,
                     onScaleChanged: _onScaleChanged,
+                    onEnded: () {
+                      if (_isPlaying && index == _currentIndex) _advance();
+                    },
+                    onFailed: () {
+                      _failedIDs.add(item.id);
+                      if (index == _currentIndex) _timeCurrentItem();
+                    },
+                    onPlaybackChanged: widget.onPlaybackChanged,
                   );
                 } else {
-                  final imageUrl =
-                      '${ApiConfig.baseUrl}/static/${item.id}.${item.extension_}';
                   return PhotoView(
                     key: ValueKey('${item.id}_$index'),
-                    imageProvider: CachedNetworkImageProvider(imageUrl),
+                    imageProvider: _imageOf(item),
                     minScale: PhotoViewComputedScale.contained,
                     maxScale: PhotoViewComputedScale.covered * 2,
                     heroAttributes: PhotoViewHeroAttributes(tag: item.id),
@@ -180,16 +231,13 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
   }
 
   Widget _buildCategoryHeader(BuildContext context, MediaItemDto item) {
-    final category = item.categories.firstOrNull;
-    final categoryName = category?.name ?? 'Uncategorised';
-
     final topPadding = MediaQuery.of(context).padding.top;
 
     return Container(
       padding: EdgeInsets.only(
         top: topPadding + 8,
         bottom: 16,
-        left: 16,
+        left: 8,
         right: 8,
       ),
       decoration: BoxDecoration(
@@ -203,50 +251,123 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
           end: Alignment.bottomCenter,
         ),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8.0),
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: _buildThumbnail(category?.thumbnail),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              categoryName,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                shadows: [Shadow(blurRadius: 3, color: Colors.black54)],
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Close',
+                icon: const Icon(Icons.close, color: Colors.white, size: 28),
+                onPressed: () => Navigator.of(context).pop(),
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+              const Spacer(),
+              _buildFavouriteButton(item),
+              _buildPlayButton(),
+              if (widget.allowTrash)
+                IconButton(
+                  tooltip: 'Move to trash',
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                  onPressed: _isTrashing ? null : _trashCurrentItem,
+                ),
+              _buildMoreButton(item),
+            ],
           ),
-          _buildFavouriteButton(item),
-          if (widget.allowTrash)
-            IconButton(
-              tooltip: 'Move to trash',
-              icon: const Icon(
-                Icons.delete_outline,
-                color: Colors.white,
-                size: 28,
-              ),
-              onPressed: _isTrashing ? null : _trashCurrentItem,
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final category in item.categories)
+                  _buildCategoryLink(
+                    category.id,
+                    category.name,
+                    category.thumbnail,
+                  ),
+                if (item.categories.isEmpty)
+                  _buildCategoryLink(uncategorisedID, 'Uncategorised', null),
+              ],
             ),
-          _buildMoreButton(item),
-          IconButton(
-            tooltip: 'Close',
-            icon: const Icon(Icons.close, color: Colors.white, size: 28),
-            onPressed: () => Navigator.of(context).pop(),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildCategoryLink(String id, String name, MediaItemDto? thumbnail) {
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => _openCategory(id, name),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox.square(
+                  dimension: 44,
+                  child: _buildThumbnail(thumbnail),
+                ),
+              ),
+              const SizedBox(width: 12),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.6,
+                ),
+                child: Text(
+                  name,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    shadows: [Shadow(blurRadius: 3, color: Colors.black54)],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Leaves the viewer for a category, or for what is [uncategorisedID].
+  void _openCategory(String id, String name) {
+    final navigator = Navigator.of(context);
+    if (id == widget.currentCategoryID) {
+      navigator.pop();
+      return;
+    }
+    navigator.pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => MediaGridRoute(
+          categoryID: id == uncategorisedID ? null : id,
+          title: name,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPlayButton() {
+    if (_mediaItems.length < 2) return const SizedBox.shrink();
+    return IconButton(
+      tooltip: _isPlaying ? 'Pause slideshow' : 'Play slideshow',
+      icon: Icon(
+        _isPlaying ? Icons.pause : Icons.play_arrow,
+        color: Colors.white,
+        size: 28,
+      ),
+      onPressed: () {
+        _setPlaying(!_isPlaying);
+        if (_isPlaying) setState(() => _showUI = false);
+      },
     );
   }
 
@@ -263,6 +384,11 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
           onTap: () => shareMedia(context, item),
           child: const Text('Share'),
         ),
+        if (_mediaItems.length > 1)
+          PopupMenuItem(
+            onTap: _chooseSeconds,
+            child: Text('Slideshow time: $_seconds seconds'),
+          ),
       ],
     );
   }
@@ -291,6 +417,90 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
     }
 
     return MediaThumbnail(thumbnail);
+  }
+
+  ImageProvider _imageOf(MediaItemDto item) => CachedNetworkImageProvider(
+    '${ApiConfig.baseUrl}/static/${item.id}.${item.extension_}',
+  );
+
+  void _setPlaying(bool playing) {
+    if (!mounted || playing == _isPlaying) return;
+    setState(() => _isPlaying = playing);
+    _keepScreenOn(playing);
+    _timeCurrentItem();
+  }
+
+  Future<void> _keepScreenOn(bool on) async {
+    try {
+      await WakelockPlus.toggle(enable: on);
+    } catch (e) {
+      debugPrint('Error keeping the screen on: $e');
+    }
+  }
+
+  Future<void> _chooseSeconds() async {
+    final seconds = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Time per picture'),
+        children: [
+          for (final option in slideshowSeconds)
+            ListTile(
+              title: Text('$option seconds'),
+              trailing: option == _seconds ? const Icon(Icons.check) : null,
+              onTap: () => Navigator.of(context).pop(option),
+            ),
+        ],
+      ),
+    );
+    if (seconds == null || !mounted) return;
+    setState(() => _seconds = seconds);
+    _timeCurrentItem();
+    await saveSlideshowSeconds(seconds);
+  }
+
+  /// Lets the slideshow move on from a picture some time after it has loaded.
+  /// Videos do that at their end, unless they can't be played.
+  Future<void> _timeCurrentItem() async {
+    _slideTimer?.cancel();
+    final turn = ++_slideTurn;
+    if (!_isPlaying || _mediaItems.length < 2) return;
+
+    final item = _mediaItems[_currentIndex];
+    if (item.mediaType.startsWith('video/')) {
+      if (!_failedIDs.contains(item.id)) return;
+    } else {
+      await precacheImage(_imageOf(item), context, onError: (_, _) {});
+      if (!mounted || turn != _slideTurn) return;
+    }
+
+    _slideTimer = Timer(Duration(seconds: _seconds), () {
+      // Someone is taking a closer look.
+      _isZoomed ? _timeCurrentItem() : _advance();
+    });
+
+    final next = _mediaItems[(_currentIndex + 1) % _mediaItems.length];
+    if (!next.mediaType.startsWith('video/')) {
+      await precacheImage(_imageOf(next), context, onError: (_, _) {});
+    }
+  }
+
+  /// Moves the slideshow on, back to the start after the last item. Adds no
+  /// views.
+  void _advance() {
+    if (!mounted || !_pageController.hasClients) return;
+    final next = (_currentIndex + 1) % _mediaItems.length;
+    if (next == _currentIndex) return;
+    _slideTarget = next;
+    if (next == 0) {
+      _pageController.jumpToPage(next);
+    } else {
+      _pageController.animateToPage(
+        next,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    }
   }
 
   Future<void> _loadMoreIfNeeded() async {
@@ -419,7 +629,10 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
       _isZoomed = false;
     });
     _syncPage();
-    if (wasCurrent) _incrementMediaItemViews(_currentIndex);
+    if (wasCurrent) {
+      _incrementMediaItemViews(_currentIndex);
+      _timeCurrentItem();
+    }
     _loadMoreIfNeeded();
   }
 
@@ -430,6 +643,7 @@ class _MediaViewerRouteState extends State<MediaViewerRoute> {
       _isZoomed = false;
     });
     _syncPage();
+    _timeCurrentItem();
   }
 
   /// Moves the page view to the current index once it has been laid out with the

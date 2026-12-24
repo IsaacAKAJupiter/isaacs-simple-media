@@ -36,4 +36,5 @@ export 'package:openapi/src/model/media_item_dto.dart';
 export 'package:openapi/src/model/media_page_dto.dart';
 export 'package:openapi/src/model/media_total_dto.dart';
 export 'package:openapi/src/model/patch_category_dto.dart';
+export 'package:openapi/src/model/playback_dto.dart';
 

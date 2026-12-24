@@ -12,6 +12,7 @@ export const routes: Routes = [
   { path: 'category/:id', component: Category },
   { path: 'uncategorised', component: Category },
   { path: 'favourites', component: Category },
+  { path: 'continue-watching', component: Category },
   { path: 'trash', component: Trash },
   { path: 'duplicates', component: Duplicates },
   { path: 'stats', component: Stats },

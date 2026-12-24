@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
+import 'package:isaacs_simple_media_mobile/playback.dart';
 import 'package:isaacs_simple_media_mobile/routes/duplicates.dart';
 import 'package:isaacs_simple_media_mobile/routes/provision.dart';
 import 'package:isaacs_simple_media_mobile/routes/stats.dart';
@@ -29,6 +30,10 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
   String filter = '';
   ShuffleSettings shuffleSettings = const ShuffleSettings();
 
+  /// The last played video that is unfinished, and how many there are.
+  MediaPageDto? watching;
+
+  final mediaItemsApi = MediaItemApi(ApiConfig.dio(), standardSerializers);
   final categoriesApi = CategoriesApi(ApiConfig.dio(), standardSerializers);
   final categoryTagsApi = CategoryTagsApi(ApiConfig.dio(), standardSerializers);
 
@@ -40,6 +45,7 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
       _redirectToProvision();
     } else {
       _getCategories();
+      _getWatching();
       _getCategoryTags();
       _loadShuffleSettings();
       // Only here, so that shared files wait until the app is unlocked.
@@ -74,7 +80,7 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
   Future<void> _open(Widget route) async {
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (context) => route));
-    if (mounted) await _getCategories();
+    _refresh();
   }
 
   void _redirectToProvision() {
@@ -139,10 +145,11 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
           : RefreshIndicator(
               onRefresh: () async {
                 await _getCategories();
+                await _getWatching();
                 await _getCategoryTags();
               },
               child: ListView.builder(
-                itemCount: filteredCategories.length + 5,
+                itemCount: filteredCategories.length + 6,
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     return buildTags();
@@ -157,10 +164,21 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
                   }
 
                   if (index == 3) {
-                    return CategoryCard(category: null, onReturn: _refresh);
+                    final latest = watching?.items.firstOrNull;
+                    if (latest == null) return const SizedBox.shrink();
+                    return CategoryCard(
+                      category: null,
+                      watching: latest,
+                      watchingCount: watching!.total,
+                      onReturn: _refresh,
+                    );
                   }
 
                   if (index == 4) {
+                    return CategoryCard(category: null, onReturn: _refresh);
+                  }
+
+                  if (index == 5) {
                     return CategoryCard(
                       category: null,
                       favourites: true,
@@ -168,7 +186,7 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
                     );
                   }
 
-                  final category = filteredCategories[index - 5];
+                  final category = filteredCategories[index - 6];
                   return CategoryCard(
                     category: category,
                     onReturn: _refresh,
@@ -295,8 +313,24 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
     _filterCategories();
   }
 
+  Future<void> _getWatching() async {
+    // A video may have been closed just now.
+    await PlaybackSaver.settled;
+    try {
+      final response = await mediaItemsApi.mediaItemsPage(
+        category: continueWatchingID,
+        limit: 1,
+      );
+      if (mounted) setState(() => watching = response.data);
+    } catch (e) {
+      debugPrint('Error loading unfinished videos: $e');
+    }
+  }
+
   void _refresh() {
-    if (mounted) _getCategories();
+    if (!mounted) return;
+    _getCategories();
+    _getWatching();
   }
 
   Future<void> _deleteCategory(CategoryDto category) async {
@@ -359,6 +393,9 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
       context,
       shuffleSettings.shuffleAll,
       emptyMessage: 'No media matches your shuffle settings.',
+      onPlaybackChanged: (_) {
+        if (mounted) _getWatching();
+      },
     );
   }
 }

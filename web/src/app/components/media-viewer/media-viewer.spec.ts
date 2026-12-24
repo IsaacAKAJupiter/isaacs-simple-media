@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 
 import { MediaItemApi, MediaItemDto } from '../../../../typescript-axios';
 import { MediaViewer } from './media-viewer';
@@ -33,7 +34,10 @@ describe('MediaViewer', () => {
 
   beforeEach(async () => {
     localStorage.removeItem('slideshowSeconds');
-    await TestBed.configureTestingModule({ imports: [MediaViewer] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [MediaViewer],
+      providers: [provideRouter([])],
+    }).compileComponents();
     jasmine.clock().install();
   });
 
@@ -41,6 +45,33 @@ describe('MediaViewer', () => {
     fixture.destroy();
     jasmine.clock().uninstall();
     localStorage.removeItem('slideshowSeconds');
+  });
+
+  it('closes and opens a category when its name is clicked', () => {
+    const categories = [
+      { id: 'cats', name: 'Cats', thumbnail: null },
+      { id: 'dogs', name: 'Dogs', thumbnail: item('t', 'image/png') },
+    ] as unknown as MediaItemDto['categories'];
+    create([{ ...item('a', 'image/png'), categories }, item('b', 'image/png')]);
+    fixture.componentRef.setInput('showCategories', true);
+    fixture.detectChanges();
+    const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+    let closed = 0;
+    component.close.subscribe(() => closed++);
+
+    const links = () =>
+      Array.from(fixture.nativeElement.querySelectorAll('ul a')) as HTMLAnchorElement[];
+    expect(links().map((a) => a.getAttribute('href'))).toEqual([
+      '/category/cats',
+      '/category/dogs',
+    ]);
+    links()[1].querySelector('img')!.click();
+    expect(closed).toBe(1);
+    expect(navigate.calls.mostRecent().args[0].toString()).toBe('/category/dogs');
+
+    component.move(1);
+    fixture.detectChanges();
+    expect(links().map((a) => a.getAttribute('href'))).toEqual(['/uncategorised']);
   });
 
   it('stays on an item until the slideshow is started', () => {

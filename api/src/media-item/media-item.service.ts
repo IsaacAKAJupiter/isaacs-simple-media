@@ -29,14 +29,17 @@ import {
     decodeCursor,
     DEFAULT_PAGE_SIZE,
     encodeCursor,
+    LAST_PLAYED,
     MAX_PAGE_SIZE,
     MediaPageOptions,
     MediaSort,
     PagePosition,
     SORTS,
 } from './media-page';
+import { isUnfinished } from './playback';
 import {
     ALL,
+    CONTINUE_WATCHING,
     favouredShuffle,
     FAVOURITES,
     ShuffleMedia,
@@ -83,11 +86,13 @@ export class MediaItemService implements OnApplicationBootstrap {
 
     /**
      * Returns some of the media in a category, the uncategorised media, the
-     * favourites or all media.
+     * favourites, the unfinished videos or all media.
      */
     async page(options: MediaPageOptions) {
         const { value, direction } =
-            SORTS[options.sort ?? MediaSort.MostViewed];
+            options.category === CONTINUE_WATCHING
+                ? LAST_PLAYED
+                : SORTS[options.sort ?? MediaSort.MostViewed];
         const limit = Math.min(
             Math.max(options.limit ?? DEFAULT_PAGE_SIZE, 1),
             MAX_PAGE_SIZE,
@@ -102,6 +107,8 @@ export class MediaItemService implements OnApplicationBootstrap {
             );
         } else if (options.category === FAVOURITES) {
             query.andWhere('item.favourite = 1');
+        } else if (options.category === CONTINUE_WATCHING) {
+            query.andWhere('item.playback_position IS NOT NULL');
         } else if (options.category !== ALL) {
             const category = options.category ?? '';
             if (!(await this.categoryRepository.existsBy({ id: category }))) {
@@ -165,6 +172,41 @@ export class MediaItemService implements OnApplicationBootstrap {
             favourite,
         });
         if (!affected) throw new NotFoundException('No item.');
+    }
+
+    /** Remembers how far a video was watched, or forgets it if it is finished. */
+    async setPlayback(
+        id: string,
+        { position, duration }: { position: number; duration: number },
+    ): Promise<MediaItem> {
+        if (!isUnfinished(position, duration)) return this.clearPlayback(id);
+
+        return this.updatePlayback(id, {
+            playbackPosition: position,
+            playbackDuration: duration,
+            playedAt: new Date(),
+        });
+    }
+
+    clearPlayback(id: string): Promise<MediaItem> {
+        return this.updatePlayback(id, {
+            playbackPosition: null,
+            playbackDuration: null,
+            playedAt: null,
+        });
+    }
+
+    private async updatePlayback(
+        id: string,
+        playback: Pick<
+            MediaItem,
+            'playbackPosition' | 'playbackDuration' | 'playedAt'
+        >,
+    ) {
+        await this.mediaItemRepository.update(id, playback);
+        const item = await this.findOne(id);
+        if (!item) throw new NotFoundException('No item.');
+        return item;
     }
 
     async findAll(includeRecycled: boolean = false): Promise<MediaItem[]> {

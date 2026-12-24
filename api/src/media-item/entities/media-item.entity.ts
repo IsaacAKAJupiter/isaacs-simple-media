@@ -50,6 +50,16 @@ export class MediaItem {
     @Column({ type: 'boolean', default: false })
     favourite!: boolean;
 
+    /** Where to go on with a video, in seconds. Only set if it is unfinished. */
+    @Column({ name: 'playback_position', type: 'real', nullable: true })
+    playbackPosition!: number | null;
+
+    @Column({ name: 'playback_duration', type: 'real', nullable: true })
+    playbackDuration!: number | null;
+
+    @Column({ name: 'played_at', type: 'datetime', nullable: true })
+    playedAt!: Date | null;
+
     @ManyToMany(() => Category, (category) => category.mediaItems)
     categories!: Category[];
 }

@@ -15,6 +15,7 @@ import {
   CategoryDto,
   CategoryTagDto,
   CategoryTagsApi,
+  MediaItemApi,
   MediaItemDto,
   RemoveMediaEnum,
 } from '../../../../typescript-axios';
@@ -23,6 +24,7 @@ import { MediaViewer } from '../../components/media-viewer/media-viewer';
 import { ShuffleSettings } from '../../components/shuffle-settings/shuffle-settings';
 import { ConfigService } from '../../services/config';
 import { MediaURLService } from '../../services/media-url';
+import { PlaybackService } from '../../services/playback';
 import { ShuffleService } from '../../services/shuffle';
 
 @Component({
@@ -36,6 +38,7 @@ export class Categories {
   private readonly router = inject(Router);
   private readonly configService = inject(ConfigService);
   private readonly shuffleService = inject(ShuffleService);
+  private readonly playbackService = inject(PlaybackService);
   readonly mediaURLService = inject(MediaURLService);
 
   readonly categories = signal<CategoryDto[] | null>(null);
@@ -48,6 +51,8 @@ export class Categories {
   readonly shouldAddToViews = signal<boolean>(true);
   readonly selectedCategoryTags = signal<number[]>([]);
   readonly filter = signal<string>('');
+  /** The last played video that is unfinished, and how many there are. */
+  readonly watching = signal<{ latest: MediaItemDto; total: number } | null>(null);
   readonly shuffled = signal<MediaItemDto[] | null>(null);
   readonly shuffling = signal<boolean>(false);
   readonly shuffleSummary = this.shuffleService.summary;
@@ -106,6 +111,7 @@ export class Categories {
       this.categoriesApi = new CategoriesApi(undefined, this.configService.getBaseURL());
       this.categoryTagsApi = new CategoryTagsApi(undefined, this.configService.getBaseURL());
       this.loadCategories();
+      this.loadWatching();
       this.loadCategoryTags();
       this.loadAddToViews();
     });
@@ -116,6 +122,22 @@ export class Categories {
 
     const response = await this.categoriesApi.findAll();
     this.categories.set(response.data);
+  }
+
+  async loadWatching() {
+    try {
+      const api = new MediaItemApi(undefined, this.configService.getBaseURL());
+      const { data } = await api.mediaItemsPage('continue-watching', undefined, undefined, 1);
+      this.watching.set(data.items.length ? { latest: data.items[0], total: data.total } : null);
+    } catch (e) {
+      console.error('Failed loading unfinished videos.', e);
+    }
+  }
+
+  async closeShuffled() {
+    this.shuffled.set(null);
+    await this.playbackService.settled();
+    await this.loadWatching();
   }
 
   async createCategory() {

@@ -30,6 +30,10 @@ class _$MediaItemDto extends MediaItemDto {
   @override
   final bool? favourite;
   @override
+  final num? playbackPosition;
+  @override
+  final num? playbackDuration;
+  @override
   final BuiltList<CategoryDto> categories;
 
   factory _$MediaItemDto([void Function(MediaItemDtoBuilder)? updates]) =>
@@ -47,6 +51,8 @@ class _$MediaItemDto extends MediaItemDto {
       this.recycledAt,
       required this.views,
       this.favourite,
+      this.playbackPosition,
+      this.playbackDuration,
       required this.categories})
       : super._();
   @override
@@ -70,7 +76,9 @@ class _$MediaItemDto extends MediaItemDto {
         createdAt == other.createdAt &&
         recycledAt == other.recycledAt &&
         views == other.views &&
-        favourite == other.favourite;
+        favourite == other.favourite &&
+        playbackPosition == other.playbackPosition &&
+        playbackDuration == other.playbackDuration;
   }
 
   @override
@@ -87,6 +95,8 @@ class _$MediaItemDto extends MediaItemDto {
     _$hash = $jc(_$hash, recycledAt.hashCode);
     _$hash = $jc(_$hash, views.hashCode);
     _$hash = $jc(_$hash, favourite.hashCode);
+    _$hash = $jc(_$hash, playbackPosition.hashCode);
+    _$hash = $jc(_$hash, playbackDuration.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -104,7 +114,9 @@ class _$MediaItemDto extends MediaItemDto {
           ..add('createdAt', createdAt)
           ..add('recycledAt', recycledAt)
           ..add('views', views)
-          ..add('favourite', favourite))
+          ..add('favourite', favourite)
+          ..add('playbackPosition', playbackPosition)
+          ..add('playbackDuration', playbackDuration))
         .toString();
   }
 }
@@ -158,6 +170,14 @@ class MediaItemDtoBuilder
   bool? get favourite => _$this._favourite;
   set favourite(bool? favourite) => _$this._favourite = favourite;
 
+  num? _playbackPosition;
+  num? get playbackPosition => _$this._playbackPosition;
+  set playbackPosition(num? playbackPosition) => _$this._playbackPosition = playbackPosition;
+
+  num? _playbackDuration;
+  num? get playbackDuration => _$this._playbackDuration;
+  set playbackDuration(num? playbackDuration) => _$this._playbackDuration = playbackDuration;
+
   ListBuilder<CategoryDto>? _categories;
   ListBuilder<CategoryDto> get categories =>
       _$this._categories ??= ListBuilder<CategoryDto>();
@@ -182,6 +202,8 @@ class MediaItemDtoBuilder
       _recycledAt = $v.recycledAt;
       _views = $v.views;
       _favourite = $v.favourite;
+      _playbackPosition = $v.playbackPosition;
+      _playbackDuration = $v.playbackDuration;
       _categories = $v.categories.toBuilder();
       _$v = null;
     }
@@ -222,6 +244,8 @@ class MediaItemDtoBuilder
           views: BuiltValueNullFieldError.checkNotNull(
               views, r'MediaItemDto', 'views'),
           favourite: favourite,
+          playbackPosition: playbackPosition,
+          playbackDuration: playbackDuration,
           categories: _categories?.build() ?? BuiltList<CategoryDto>(),
         );
     replace(_$result);

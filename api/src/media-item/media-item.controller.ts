@@ -39,6 +39,7 @@ import {
 import { AddOrRemoveSingleCategoryDto } from './dto/add-single-to-category.dto';
 import { MediaItemDto } from './dto/media-item.dto';
 import { MediaPageDto } from './dto/media-page.dto';
+import { PlaybackDto } from './dto/playback.dto';
 import { MediaItemService } from './media-item.service';
 import { MediaSort } from './media-page';
 import { ShuffleMedia, ShuffleOrder } from './shuffle';
@@ -81,13 +82,15 @@ export class MediaItemController {
         name: 'category',
         required: true,
         type: String,
-        description: 'A category ID, uncategorised, favourites or all.',
+        description:
+            'A category ID, uncategorised, favourites, continue-watching or all.',
     })
     @ApiQuery({
         name: 'sort',
         required: false,
         enum: MediaSort,
-        description: 'Defaults to most-viewed.',
+        description:
+            'Defaults to most-viewed. Has no effect on continue-watching.',
     })
     @ApiQuery({
         name: 'cursor',
@@ -405,6 +408,48 @@ export class MediaItemController {
     @ApiNotFoundResponse({ description: 'Media item not found.' })
     removeFromFavourites(@Param('id', ParseUUIDPipe) id: string) {
         return this.mediaService.setFavourite(id, false);
+    }
+
+    @Put(':id/playback')
+    @ApiOperation({
+        summary: 'Save how far a video was watched.',
+        description:
+            'Forgets it instead if the video is short, has barely started or is finished.',
+    })
+    @ApiParam({
+        name: 'id',
+        type: 'string',
+        format: 'uuid',
+        description: 'The UUID of the media item.',
+    })
+    @ApiBody({ description: 'How far it was watched.', type: PlaybackDto })
+    @ApiOkResponse({
+        description: 'The changed media item.',
+        type: MediaItemDto,
+    })
+    @ApiNotFoundResponse({ description: 'Media item not found.' })
+    savePlayback(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() playback: PlaybackDto,
+    ) {
+        return this.mediaService.setPlayback(id, playback);
+    }
+
+    @Delete(':id/playback')
+    @ApiOperation({ summary: 'Forget how far a video was watched.' })
+    @ApiParam({
+        name: 'id',
+        type: 'string',
+        format: 'uuid',
+        description: 'The UUID of the media item.',
+    })
+    @ApiOkResponse({
+        description: 'The changed media item.',
+        type: MediaItemDto,
+    })
+    @ApiNotFoundResponse({ description: 'Media item not found.' })
+    clearPlayback(@Param('id', ParseUUIDPipe) id: string) {
+        return this.mediaService.clearPlayback(id);
     }
 
     @Patch(':id/recycle')

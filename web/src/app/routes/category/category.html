@@ -64,10 +64,12 @@
           ? 'Category: ' + (category.name || 'Loading...')
           : favourites
             ? 'Favourites'
-            : 'Uncategorised Media'
+            : watching
+              ? 'Continue Watching'
+              : 'Uncategorised Media'
       }}
     </h2>
-    @if (this.mediaItems()?.length) {
+    @if (this.mediaItems()?.length && !watching) {
       <div class="flex flex-wrap gap-2 items-center">
         <label for="sort">Sort by</label>
         <select
@@ -131,7 +133,7 @@
     </div>
   }
 
-  @if (!favourites) {
+  @if (!collection) {
     <div class="mb-4 flex items-center gap-2">
       <label for="add-tag-select" class="font-medium">Add Tag:</label>
       <select
@@ -171,6 +173,14 @@
               Set as Thumbnail
             </button>
           }
+          @if (watching) {
+            <button
+              class="cursor-pointer bg-blue-700 hover:bg-blue-800 text-white font-bold py-2 px-4 rounded"
+              (click)="forgetPlayback()"
+            >
+              Remove from Continue Watching
+            </button>
+          }
           <button
             class="cursor-pointer bg-blue-700 hover:bg-blue-800 text-white font-bold py-2 px-4 rounded"
             (click)="setFavourite(!favourites)"
@@ -201,7 +211,7 @@
           [disabled]="!otherCategorySelected()"
           (click)="moveCategory()"
         >
-          {{ favourites ? 'Add' : 'Move' }}
+          {{ collection ? 'Add' : 'Move' }}
         </button>
       </div>
     </div>
@@ -277,10 +287,19 @@
             (click)="selectMedia(item)"
             (error)="useOriginal($event, item)"
           />
+          @if (progress(item); as progress) {
+            <div class="absolute bottom-2 left-2 right-2 h-1 bg-black/65 pointer-events-none">
+              <div class="h-full bg-red-500" [style.width.%]="progress"></div>
+            </div>
+          }
         </div>
       }
     </div>
     <div #gridEnd></div>
+  }
+
+  @if (watching && mediaItems?.length === 0 && !nextCursor()) {
+    <p>No unfinished videos.</p>
   }
 
   @if (loadFailed()) {
@@ -320,6 +339,7 @@
   <app-media-viewer
     [items]="viewer.items"
     [startIndex]="viewer.index"
+    [showCategories]="!!collection"
     (moved)="viewer.countViews && addView($event)"
     (nearEnd)="extendViewer()"
     (close)="closeViewer()"
