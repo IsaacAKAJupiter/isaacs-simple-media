@@ -30,6 +30,7 @@ lib/src/api/duplicates_api.dart
 lib/src/api/jobs_api.dart
 lib/src/api/media_item_api.dart
 lib/src/api/static_assets_api.dart
+lib/src/api/stats_api.dart
 lib/src/api_util.dart
 lib/src/auth/api_key_auth.dart
 lib/src/auth/auth.dart
@@ -40,6 +41,7 @@ lib/src/date_serializer.dart
 lib/src/model/add_category_tag_dto.dart
 lib/src/model/add_or_remove_single_category_dto.dart
 lib/src/model/category_dto.dart
+lib/src/model/category_stats_dto.dart
 lib/src/model/category_tag_dto.dart
 lib/src/model/create_category_dto.dart
 lib/src/model/create_category_tag_dto.dart
@@ -49,8 +51,10 @@ lib/src/model/dismissal_dto.dart
 lib/src/model/duplicate_group_dto.dart
 lib/src/model/duplicate_groups_dto.dart
 lib/src/model/duplicate_image_dto.dart
+lib/src/model/library_stats_dto.dart
 lib/src/model/media_item_dto.dart
 lib/src/model/media_page_dto.dart
+lib/src/model/media_total_dto.dart
 lib/src/model/patch_category_dto.dart
 lib/src/serializers.dart
 pubspec.yaml

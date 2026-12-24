@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:isaacs_simple_media_mobile/api_config.dart';
 import 'package:isaacs_simple_media_mobile/routes/duplicates.dart';
 import 'package:isaacs_simple_media_mobile/routes/provision.dart';
+import 'package:isaacs_simple_media_mobile/routes/stats.dart';
 import 'package:isaacs_simple_media_mobile/routes/trash.dart';
 import 'package:isaacs_simple_media_mobile/routes/upload.dart';
 import 'package:isaacs_simple_media_mobile/show_shuffle.dart';
@@ -69,6 +70,13 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
     if (uploaded == true && mounted) await _getCategories();
   }
 
+  /// Opens a screen that can change what is in the categories.
+  Future<void> _open(Widget route) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (context) => route));
+    if (mounted) await _getCategories();
+  }
+
   void _redirectToProvision() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Navigator.of(context).pushReplacement(
@@ -93,34 +101,36 @@ class _CategoriesRouteState extends State<CategoriesRoute> {
             onPressed: _pickAndUpload,
           ),
           IconButton(
-            tooltip: 'Duplicates',
-            icon: const Icon(Icons.copy_outlined),
-            onPressed: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => const DuplicatesRoute(),
-                ),
-              );
-              if (mounted) await _getCategories();
-            },
-          ),
-          IconButton(
             tooltip: 'Trash',
             icon: const Icon(Icons.delete_outline),
-            onPressed: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute(builder: (context) => const TrashRoute()),
-              );
-              if (mounted) await _getCategories();
-            },
+            onPressed: () => _open(const TrashRoute()),
           ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (context) => const ProvisionRoute()),
-              );
-            },
+          PopupMenuButton<Widget>(
+            tooltip: 'More',
+            onSelected: _open,
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: DuplicatesRoute(),
+                child: ListTile(
+                  leading: Icon(Icons.copy_outlined),
+                  title: Text('Duplicates'),
+                ),
+              ),
+              PopupMenuItem(
+                value: StatsRoute(),
+                child: ListTile(
+                  leading: Icon(Icons.bar_chart),
+                  title: Text('Library stats'),
+                ),
+              ),
+              PopupMenuItem(
+                value: ProvisionRoute(),
+                child: ListTile(
+                  leading: Icon(Icons.logout),
+                  title: Text('Change server'),
+                ),
+              ),
+            ],
           ),
         ],
       ),

@@ -81,7 +81,7 @@ export class MediaItemController {
         name: 'category',
         required: true,
         type: String,
-        description: 'A category ID, uncategorised or favourites.',
+        description: 'A category ID, uncategorised, favourites or all.',
     })
     @ApiQuery({
         name: 'sort',

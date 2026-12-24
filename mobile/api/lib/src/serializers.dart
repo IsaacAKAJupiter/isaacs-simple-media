@@ -17,6 +17,7 @@ import 'package:openapi/src/model/date.dart';
 import 'package:openapi/src/model/add_category_tag_dto.dart';
 import 'package:openapi/src/model/add_or_remove_single_category_dto.dart';
 import 'package:openapi/src/model/category_dto.dart';
+import 'package:openapi/src/model/category_stats_dto.dart';
 import 'package:openapi/src/model/category_tag_dto.dart';
 import 'package:openapi/src/model/create_category_dto.dart';
 import 'package:openapi/src/model/create_category_tag_dto.dart';
@@ -25,8 +26,10 @@ import 'package:openapi/src/model/dismissal_dto.dart';
 import 'package:openapi/src/model/duplicate_group_dto.dart';
 import 'package:openapi/src/model/duplicate_groups_dto.dart';
 import 'package:openapi/src/model/duplicate_image_dto.dart';
+import 'package:openapi/src/model/library_stats_dto.dart';
 import 'package:openapi/src/model/media_item_dto.dart';
 import 'package:openapi/src/model/media_page_dto.dart';
+import 'package:openapi/src/model/media_total_dto.dart';
 import 'package:openapi/src/model/patch_category_dto.dart';
 
 part 'serializers.g.dart';
@@ -35,6 +38,7 @@ part 'serializers.g.dart';
   AddCategoryTagDto,
   AddOrRemoveSingleCategoryDto,
   CategoryDto,
+  CategoryStatsDto,
   CategoryTagDto,
   CreateCategoryDto,
   CreateCategoryTagDto,
@@ -43,11 +47,17 @@ part 'serializers.g.dart';
   DuplicateGroupDto,
   DuplicateGroupsDto,
   DuplicateImageDto,
+  LibraryStatsDto,
   MediaItemDto,
   MediaPageDto,
+  MediaTotalDto,
   PatchCategoryDto,
 ])
 Serializers serializers = (_$serializers.toBuilder()
+      ..addBuilderFactory(
+        const FullType(BuiltList, [FullType(CategoryStatsDto)]),
+        () => ListBuilder<CategoryStatsDto>(),
+      )
       ..addBuilderFactory(
         const FullType(BuiltList, [FullType(CategoryDto)]),
         () => ListBuilder<CategoryDto>(),

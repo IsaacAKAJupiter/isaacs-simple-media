@@ -6,10 +6,11 @@ export enum MediaSort {
     MostViewed = 'most-viewed',
     LeastViewed = 'least-viewed',
     Name = 'name',
+    Largest = 'largest',
 }
 
 export interface MediaPageOptions {
-    /** A category ID, or UNCATEGORISED. */
+    /** A category ID, UNCATEGORISED, FAVOURITES or ALL. */
     category: string;
     sort?: MediaSort;
     /** The nextCursor of the page before. */
@@ -34,6 +35,7 @@ export const SORTS: Record<
     // Negated so that equally viewed items are still newest first.
     [MediaSort.LeastViewed]: { value: '-item.views', direction: 'DESC' },
     [MediaSort.Name]: { value: 'LOWER(item.file_name)', direction: 'ASC' },
+    [MediaSort.Largest]: { value: 'item.size', direction: 'DESC' },
 };
 
 /** The sorted columns of the last item of a page. */

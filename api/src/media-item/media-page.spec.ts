@@ -5,7 +5,7 @@ import { DataSource, Repository } from 'typeorm';
 import { MediaItem } from './entities/media-item.entity';
 import { MediaItemService } from './media-item.service';
 import { decodeCursor, MediaPageOptions, MediaSort } from './media-page';
-import { FAVOURITES, UNCATEGORISED } from './shuffle';
+import { ALL, FAVOURITES, UNCATEGORISED } from './shuffle';
 
 describe('MediaItemService.page', () => {
     let dataSource: DataSource;
@@ -89,6 +89,18 @@ describe('MediaItemService.page', () => {
             expect(result.join(' ')).toBe(expected);
             expect(result).toHaveLength(Math.ceil(5 / limit));
         }
+    });
+
+    it('returns the largest of all media first', async () => {
+        await items.update('looseTrashed', { size: 100 });
+        await items.update('loose', { size: 90 });
+        await items.update('b', { size: 80 });
+        const result = await pages({
+            category: ALL,
+            sort: MediaSort.Largest,
+            limit: 3,
+        });
+        expect(result.join(' ')).toBe('loose b dog e d c loose2 a');
     });
 
     it('sorts by most viewed unless told otherwise', async () => {

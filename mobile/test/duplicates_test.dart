@@ -219,7 +219,8 @@ void main() {
   testApp('opens from the categories and shows details', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: CategoriesRoute()));
     await settle(tester);
-    await tap(tester, find.byTooltip('Duplicates'));
+    await tap(tester, find.byTooltip('More'));
+    await tap(tester, find.text('Duplicates'));
 
     expect(find.text('Duplicates (1)'), findsOneWidget);
     expect(find.text('best.jpg'), findsOneWidget);

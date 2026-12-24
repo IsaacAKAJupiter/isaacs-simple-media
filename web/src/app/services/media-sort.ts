@@ -6,6 +6,7 @@ export const MEDIA_SORTS: { value: MediaItemsPageSortEnum; label: string }[] = [
   { value: 'most-viewed', label: 'Most viewed' },
   { value: 'least-viewed', label: 'Least viewed' },
   { value: 'name', label: 'Name' },
+  { value: 'largest', label: 'Largest' },
 ];
 
 const STORAGE_KEY = 'mediaSort';

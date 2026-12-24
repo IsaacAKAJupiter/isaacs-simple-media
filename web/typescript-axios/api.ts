@@ -105,6 +105,37 @@ export interface CategoryDto {
     'mediaItems': Array<MediaItemDto> | null;
 }
 /**
+ *
+ * @export
+ * @interface CategoryStatsDto
+ */
+export interface CategoryStatsDto {
+    /**
+     * The number of media items.
+     * @type {number}
+     * @memberof CategoryStatsDto
+     */
+    'count': number;
+    /**
+     * The size of their files in bytes.
+     * @type {number}
+     * @memberof CategoryStatsDto
+     */
+    'size': number;
+    /**
+     * The ID of the category.
+     * @type {string}
+     * @memberof CategoryStatsDto
+     */
+    'id': string;
+    /**
+     * The name of the category.
+     * @type {string}
+     * @memberof CategoryStatsDto
+     */
+    'name': string;
+}
+/**
  * 
  * @export
  * @interface CategoryTagDto
@@ -269,6 +300,61 @@ export interface DuplicateImageDto {
     'height': number;
 }
 /**
+ *
+ * @export
+ * @interface LibraryStatsDto
+ */
+export interface LibraryStatsDto {
+    /**
+     * The images that are not in the trash.
+     * @type {MediaTotalDto}
+     * @memberof LibraryStatsDto
+     */
+    'images': MediaTotalDto;
+    /**
+     * The videos that are not in the trash.
+     * @type {MediaTotalDto}
+     * @memberof LibraryStatsDto
+     */
+    'videos': MediaTotalDto;
+    /**
+     * The media in the trash. The size includes everything that was made from it, so it is what emptying the trash frees.
+     * @type {MediaTotalDto}
+     * @memberof LibraryStatsDto
+     */
+    'trash': MediaTotalDto;
+    /**
+     * The size of the thumbnails and streaming copies of media that is not in the trash, in bytes.
+     * @type {number}
+     * @memberof LibraryStatsDto
+     */
+    'generatedSize': number;
+    /**
+     * Everything above together, in bytes.
+     * @type {number}
+     * @memberof LibraryStatsDto
+     */
+    'totalSize': number;
+    /**
+     * The space left where media is stored, in bytes. Null if unknown.
+     * @type {number}
+     * @memberof LibraryStatsDto
+     */
+    'diskFree': number | null;
+    /**
+     * All categories, largest first. Media in several categories counts for each of them.
+     * @type {Array<CategoryStatsDto>}
+     * @memberof LibraryStatsDto
+     */
+    'categories': Array<CategoryStatsDto>;
+    /**
+     * The media that is in no category.
+     * @type {MediaTotalDto}
+     * @memberof LibraryStatsDto
+     */
+    'uncategorised': MediaTotalDto;
+}
+/**
  * 
  * @export
  * @interface MediaItemDto
@@ -371,6 +457,25 @@ export interface MediaPageDto {
      * @memberof MediaPageDto
      */
     'nextCursor': string | null;
+}
+/**
+ *
+ * @export
+ * @interface MediaTotalDto
+ */
+export interface MediaTotalDto {
+    /**
+     * The number of media items.
+     * @type {number}
+     * @memberof MediaTotalDto
+     */
+    'count': number;
+    /**
+     * The size of their files in bytes.
+     * @type {number}
+     * @memberof MediaTotalDto
+     */
+    'size': number;
 }
 /**
  * 
@@ -2308,7 +2413,7 @@ export const MediaItemApiAxiosParamCreator = function (configuration?: Configura
         /**
          * 
          * @summary Get a page of the media items in a category.
-         * @param {string} category A category ID, uncategorised or favourites.
+         * @param {string} category A category ID, uncategorised, favourites or all.
          * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed.
          * @param {string} [cursor] The nextCursor of the page before, with the same sort.
          * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
@@ -2638,7 +2743,7 @@ export const MediaItemApiFp = function(configuration?: Configuration) {
         /**
          * 
          * @summary Get a page of the media items in a category.
-         * @param {string} category A category ID, uncategorised or favourites.
+         * @param {string} category A category ID, uncategorised, favourites or all.
          * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed.
          * @param {string} [cursor] The nextCursor of the page before, with the same sort.
          * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
@@ -2828,7 +2933,7 @@ export const MediaItemApiFactory = function (configuration?: Configuration, base
         /**
          * 
          * @summary Get a page of the media items in a category.
-         * @param {string} category A category ID, uncategorised or favourites.
+         * @param {string} category A category ID, uncategorised, favourites or all.
          * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed.
          * @param {string} [cursor] The nextCursor of the page before, with the same sort.
          * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
@@ -3030,7 +3135,7 @@ export class MediaItemApi extends BaseAPI {
     /**
      * 
      * @summary Get a page of the media items in a category.
-     * @param {string} category A category ID, uncategorised or favourites.
+     * @param {string} category A category ID, uncategorised, favourites or all.
      * @param {MediaItemsPageSortEnum} [sort] Defaults to most-viewed.
      * @param {string} [cursor] The nextCursor of the page before, with the same sort.
      * @param {number} [limit] The size of the page, up to 500. Defaults to 60.
@@ -3331,7 +3436,8 @@ export const MediaItemsPageSortEnum = {
     Oldest: 'oldest',
     MostViewed: 'most-viewed',
     LeastViewed: 'least-viewed',
-    Name: 'name'
+    Name: 'name',
+    Largest: 'largest'
 } as const;
 export type MediaItemsPageSortEnum = typeof MediaItemsPageSortEnum[keyof typeof MediaItemsPageSortEnum];
 /**
@@ -3353,4 +3459,103 @@ export const ShuffleMediaItemsMediaEnum = {
 } as const;
 export type ShuffleMediaItemsMediaEnum = typeof ShuffleMediaItemsMediaEnum[keyof typeof ShuffleMediaItemsMediaEnum];
 
+
+/**
+ * StatsApi - axios parameter creator
+ * @export
+ */
+export const StatsApiAxiosParamCreator = function (configuration?: Configuration) {
+    return {
+        /**
+         * 
+         * @summary Get how much media there is and its size.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        libraryStats: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/stats`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+    }
+};
+
+/**
+ * StatsApi - functional programming interface
+ * @export
+ */
+export const StatsApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = StatsApiAxiosParamCreator(configuration)
+    return {
+        /**
+         * 
+         * @summary Get how much media there is and its size.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async libraryStats(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<LibraryStatsDto>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.libraryStats(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['StatsApi.libraryStats']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+    }
+};
+
+/**
+ * StatsApi - factory interface
+ * @export
+ */
+export const StatsApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = StatsApiFp(configuration)
+    return {
+        /**
+         * 
+         * @summary Get how much media there is and its size.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        libraryStats(options?: RawAxiosRequestConfig): AxiosPromise<LibraryStatsDto> {
+            return localVarFp.libraryStats(options).then((request) => request(axios, basePath));
+        },
+    };
+};
+
+/**
+ * StatsApi - object-oriented interface
+ * @export
+ * @class StatsApi
+ * @extends {BaseAPI}
+ */
+export class StatsApi extends BaseAPI {
+    /**
+     * 
+     * @summary Get how much media there is and its size.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof StatsApi
+     */
+    public libraryStats(options?: RawAxiosRequestConfig) {
+        return StatsApiFp(this.configuration).libraryStats(options).then((request) => request(this.axios, this.basePath));
+    }
+}
 

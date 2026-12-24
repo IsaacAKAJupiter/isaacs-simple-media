@@ -13,6 +13,7 @@ import { FileWatcherModule } from './file-watcher/file-watcher.module';
 import { JobsModule } from './jobs/jobs.module';
 import { MediaItemModule } from './media-item/media-item.module';
 import { StaticDocsModule } from './static-docs/static-docs.module';
+import { StatsModule } from './stats/stats.module';
 import { CategoryTagModule } from './category-tag/category-tag.module';
 
 const envSchema = joi.object({
@@ -56,6 +57,7 @@ const envSchema = joi.object({
         JobsModule,
         CategoryTagModule,
         DuplicatesModule,
+        StatsModule,
     ],
     controllers: [AppController],
     providers: [AppService],

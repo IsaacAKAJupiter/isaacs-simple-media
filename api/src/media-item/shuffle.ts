@@ -16,6 +16,9 @@ export const UNCATEGORISED = 'uncategorised';
 /** Stands for the favourites where a page takes a category ID. */
 export const FAVOURITES = 'favourites';
 
+/** Stands for all media where a page takes a category ID. */
+export const ALL = 'all';
+
 export interface ShuffleOptions {
     order?: ShuffleOrder;
     media?: ShuffleMedia;

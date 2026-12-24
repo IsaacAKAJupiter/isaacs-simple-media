@@ -905,7 +905,7 @@ class MediaItemApi {
   /// 
   ///
   /// Parameters:
-  /// * [category] - A category ID, uncategorised or favourites.
+  /// * [category] - A category ID, uncategorised, favourites or all.
   /// * [sort] - Defaults to most-viewed.
   /// * [cursor] - The nextCursor of the page before, with the same sort.
   /// * [limit] - The size of the page, up to 500. Defaults to 60.
@@ -918,7 +918,7 @@ class MediaItemApi {
   ///
   /// Returns a [Future] containing a [Response] with a [MediaPageDto] as data
   /// Throws [DioException] if API call or serialization fails
-  Future<Response<MediaPageDto>> mediaItemsPage({ 
+  Future<Response<MediaPageDto>> mediaItemsPage({
     required String category,
     String? sort,
     String? cursor,

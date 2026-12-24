@@ -7,6 +7,7 @@ const mediaSorts = {
   'most-viewed': 'Most viewed',
   'least-viewed': 'Least viewed',
   'name': 'Name',
+  'largest': 'Largest',
 };
 
 const _key = 'media_sort';

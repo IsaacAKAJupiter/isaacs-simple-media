@@ -36,6 +36,7 @@ import {
     SORTS,
 } from './media-page';
 import {
+    ALL,
     favouredShuffle,
     FAVOURITES,
     ShuffleMedia,
@@ -81,8 +82,8 @@ export class MediaItemService implements OnApplicationBootstrap {
     }
 
     /**
-     * Returns some of the media in a category, the uncategorised media or the
-     * favourites.
+     * Returns some of the media in a category, the uncategorised media, the
+     * favourites or all media.
      */
     async page(options: MediaPageOptions) {
         const { value, direction } =
@@ -101,7 +102,7 @@ export class MediaItemService implements OnApplicationBootstrap {
             );
         } else if (options.category === FAVOURITES) {
             query.andWhere('item.favourite = 1');
-        } else {
+        } else if (options.category !== ALL) {
             const category = options.category ?? '';
             if (!(await this.categoryRepository.existsBy({ id: category }))) {
                 throw new NotFoundException('No category.');

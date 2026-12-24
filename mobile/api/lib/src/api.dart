@@ -16,6 +16,7 @@ import 'package:openapi/src/api/duplicates_api.dart';
 import 'package:openapi/src/api/jobs_api.dart';
 import 'package:openapi/src/api/media_item_api.dart';
 import 'package:openapi/src/api/static_assets_api.dart';
+import 'package:openapi/src/api/stats_api.dart';
 
 class Openapi {
   static const String basePath = r'http://localhost';
@@ -111,5 +112,11 @@ class Openapi {
   /// by doing that all interceptors will not be executed
   StaticAssetsApi getStaticAssetsApi() {
     return StaticAssetsApi(dio, serializers);
+  }
+
+  /// Get StatsApi instance, base route and serializer can be overridden by a given but be careful,
+  /// by doing that all interceptors will not be executed
+  StatsApi getStatsApi() {
+    return StatsApi(dio, serializers);
   }
 }

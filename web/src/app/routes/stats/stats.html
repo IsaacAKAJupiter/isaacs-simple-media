@@ -1,0 +1,164 @@
+<div class="p-4">
+  <button
+    [routerLink]="'/categories'"
+    class="cursor-pointer bg-primary hover:bg-primary-200 text-white font-bold py-2 px-4 rounded mb-4"
+  >
+    Back to Categories
+  </button>
+
+  <h2 class="text-2xl font-bold mb-4">Library Stats</h2>
+
+  @if (loadFailed()) {
+    <div class="flex items-center gap-2">
+      <p>Failed loading the stats.</p>
+      <button
+        (click)="load()"
+        class="cursor-pointer bg-primary hover:bg-primary-200 text-white font-bold py-2 px-4 rounded"
+      >
+        Try Again
+      </button>
+    </div>
+  } @else if (stats(); as stats) {
+    <p class="text-xl mb-4">
+      <span class="font-bold">{{ formatBytes(stats.totalSize) }}</span> used
+      @if (stats.diskFree !== null) {
+        <span>&middot; {{ formatBytes(stats.diskFree) }} free on the server</span>
+      }
+    </p>
+
+    <ul class="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-6">
+      @for (total of totals(); track total.label) {
+        <li class="rounded-lg border p-3">
+          <p>{{ total.label }}</p>
+          <p class="text-2xl font-bold">{{ formatBytes(total.size) }}</p>
+          @if (total.count !== null) {
+            <p class="text-sm">{{ total.count }} {{ total.count === 1 ? 'file' : 'files' }}</p>
+          }
+        </li>
+      }
+    </ul>
+    @if (stats.trash.count > 0) {
+      <p class="mb-6">
+        Emptying the trash would free {{ formatBytes(stats.trash.size) }}.
+        <a routerLink="/trash" class="text-primary hover:text-primary-200 font-bold">Open Trash</a>
+      </p>
+    }
+
+    <div class="grid lg:grid-cols-2 gap-6 items-start">
+      <section>
+        <h3 class="text-xl font-bold mb-2">Largest Files</h3>
+        <ul>
+          @for (item of largest(); track item.id) {
+            <li class="flex items-center gap-3 border-b py-2">
+              <button
+                class="cursor-pointer w-14 h-14 shrink-0"
+                [attr.aria-label]="'View ' + item.fileName"
+                (click)="viewerIndex.set($index)"
+              >
+                <img
+                  [src]="mediaURLService.thumbnail(item)"
+                  (error)="mediaURLService.useOriginal($event, item)"
+                  alt=""
+                  class="w-full h-full object-cover rounded"
+                  loading="lazy"
+                />
+              </button>
+              <div class="min-w-0 flex-1">
+                <p class="truncate" [title]="item.fileName">{{ item.fileName }}</p>
+                <p class="text-sm truncate">
+                  {{ formatBytes(item.size) }} &middot; {{ categoryNames(item) }}
+                </p>
+              </div>
+              <button
+                class="cursor-pointer text-red-600 hover:text-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                title="Move to trash"
+                [attr.aria-label]="'Move ' + item.fileName + ' to trash'"
+                [disabled]="working()"
+                (click)="trash(item)"
+              >
+                <!-- Tabler icon: trash -->
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  aria-hidden="true"
+                  class="h-6 w-6"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M4 7l16 0M10 11l0 6M14 11l0 6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"
+                  />
+                </svg>
+              </button>
+            </li>
+          } @empty {
+            <li>No media yet.</li>
+          }
+        </ul>
+        @if (nextCursor()) {
+          <button
+            class="mt-2 cursor-pointer bg-primary hover:bg-primary-200 text-white font-bold py-2 px-4 rounded disabled:opacity-50 disabled:cursor-not-allowed"
+            [disabled]="working()"
+            (click)="showMore()"
+          >
+            Show More
+          </button>
+        }
+      </section>
+
+      <section>
+        <h3 class="text-xl font-bold mb-2">Categories</h3>
+        <table class="w-full text-left">
+          <thead>
+            <tr class="border-b">
+              <th class="py-2">Name</th>
+              <th class="py-2 text-right">Files</th>
+              <th class="py-2 text-right">Size</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (category of stats.categories; track category.id) {
+              <tr class="border-b">
+                <td class="py-2 break-words">
+                  <a
+                    [routerLink]="['/category', category.id]"
+                    class="text-primary hover:text-primary-200 font-bold"
+                    >{{ category.name }}</a
+                  >
+                </td>
+                <td class="py-2 text-right">{{ category.count }}</td>
+                <td class="py-2 text-right whitespace-nowrap">{{ formatBytes(category.size) }}</td>
+              </tr>
+            }
+            <tr class="border-b">
+              <td class="py-2">
+                <a routerLink="/uncategorised" class="text-primary hover:text-primary-200 font-bold"
+                  >Uncategorised</a
+                >
+              </td>
+              <td class="py-2 text-right">{{ stats.uncategorised.count }}</td>
+              <td class="py-2 text-right whitespace-nowrap">
+                {{ formatBytes(stats.uncategorised.size) }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="mt-2 text-sm">Files in several categories count for each of them.</p>
+      </section>
+    </div>
+  } @else {
+    <p>Loading...</p>
+  }
+</div>
+
+@if (viewerIndex() !== null) {
+  <app-media-viewer
+    [items]="largest()"
+    [startIndex]="viewerIndex()!"
+    [showCategories]="true"
+    (close)="viewerIndex.set(null)"
+  ></app-media-viewer>
+}

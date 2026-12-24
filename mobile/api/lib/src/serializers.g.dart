@@ -10,6 +10,7 @@ Serializers _$serializers = (Serializers().toBuilder()
       ..add(AddCategoryTagDto.serializer)
       ..add(AddOrRemoveSingleCategoryDto.serializer)
       ..add(CategoryDto.serializer)
+      ..add(CategoryStatsDto.serializer)
       ..add(CategoryTagDto.serializer)
       ..add(CreateCategoryDto.serializer)
       ..add(CreateCategoryTagDto.serializer)
@@ -18,9 +19,14 @@ Serializers _$serializers = (Serializers().toBuilder()
       ..add(DuplicateGroupDto.serializer)
       ..add(DuplicateGroupsDto.serializer)
       ..add(DuplicateImageDto.serializer)
+      ..add(LibraryStatsDto.serializer)
       ..add(MediaItemDto.serializer)
       ..add(MediaPageDto.serializer)
+      ..add(MediaTotalDto.serializer)
       ..add(PatchCategoryDto.serializer)
+      ..addBuilderFactory(
+          const FullType(BuiltList, const [const FullType(CategoryStatsDto)]),
+          () => ListBuilder<CategoryStatsDto>())
       ..addBuilderFactory(
           const FullType(BuiltList, const [const FullType(DuplicateGroupDto)]),
           () => ListBuilder<DuplicateGroupDto>())

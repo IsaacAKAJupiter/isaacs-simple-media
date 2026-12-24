@@ -3,6 +3,7 @@ import { Categories } from './routes/categories/categories';
 import { Category } from './routes/category/category';
 import { Duplicates } from './routes/duplicates/duplicates';
 import { Provision } from './routes/provision/provision';
+import { Stats } from './routes/stats/stats';
 import { Trash } from './routes/trash/trash';
 
 export const routes: Routes = [
@@ -13,5 +14,6 @@ export const routes: Routes = [
   { path: 'favourites', component: Category },
   { path: 'trash', component: Trash },
   { path: 'duplicates', component: Duplicates },
+  { path: 'stats', component: Stats },
   { path: '**', redirectTo: '' },
 ];
