@@ -1,4 +1,3 @@
-import sharp from 'sharp';
 import { ImageFingerprint } from './entities/image-fingerprint.entity';
 
 /** Raise this when fingerprints change, so that every image gets a new one. */
@@ -45,6 +44,14 @@ export const UNREADABLE_IMAGE: FingerprintValues = {
 };
 
 /**
+ * Loaded only when it is needed, so that a computer that can't run sharp can
+ * still run the API.
+ */
+export async function loadSharp() {
+    return (await import('sharp')).default;
+}
+
+/**
  * Works out what an image looks like. The hash is 64 bits that are mostly the
  * same for similar images, to find candidates quickly. The signature is a tiny
  * copy of the image, to compare those candidates properly.
@@ -52,6 +59,7 @@ export const UNREADABLE_IMAGE: FingerprintValues = {
 export async function fingerprintImage(
     file: Buffer,
 ): Promise<FingerprintValues> {
+    const sharp = await loadSharp();
     const image = sharp(file, { failOn: 'none' });
     const metadata = await image.metadata();
     const { width, height } = metadata.autoOrient;

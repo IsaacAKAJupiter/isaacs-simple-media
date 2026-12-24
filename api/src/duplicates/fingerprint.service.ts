@@ -23,6 +23,7 @@ import {
     fingerprintImage,
     FINGERPRINT_VERSION,
     FingerprintValues,
+    loadSharp,
     UNREADABLE_IMAGE,
 } from './image-fingerprint';
 import { isSimilar } from './similarity';
@@ -109,6 +110,14 @@ export class FingerprintService
     }
 
     private async runOnce() {
+        // Checked first, as every image would be saved as unreadable otherwise.
+        try {
+            await loadSharp();
+        } catch (e) {
+            this.logger.error(`Unable to look for duplicates: ${e}`);
+            return;
+        }
+
         let count = 0;
         let lastID = '';
         while (!this.stopped) {
