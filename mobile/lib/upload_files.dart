@@ -21,7 +21,10 @@ class UploadFile {
     if (path == null || !Platform.isAndroid) return;
     try {
       final cache = await getTemporaryDirectory();
-      if (path.startsWith('${cache.path}/')) await File(path).delete();
+      final file = File(path);
+      if (path.startsWith('${cache.path}/') && await file.exists()) {
+        await file.delete();
+      }
     } catch (e) {
       debugPrint('Error deleting the copy of $name: $e');
     }

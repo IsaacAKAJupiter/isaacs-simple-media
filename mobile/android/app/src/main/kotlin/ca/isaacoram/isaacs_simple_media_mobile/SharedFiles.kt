@@ -25,10 +25,16 @@ class SharedFiles(private val context: Context, messenger: BinaryMessenger) {
     private val mainThread = Handler(Looper.getMainLooper())
     private val waiting = mutableListOf<Uri>()
 
+    /** Flutter keeps messages from before that, so files would be announced twice. */
+    private var dartHasAsked = false
+
     init {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
-                "count" -> result.success(waiting.size)
+                "count" -> {
+                    dartHasAsked = true
+                    result.success(waiting.size)
+                }
                 "take" -> {
                     val uris = waiting.toList()
                     waiting.clear()
@@ -50,7 +56,7 @@ class SharedFiles(private val context: Context, messenger: BinaryMessenger) {
         val uris = sharedUris(intent).filter(::isAllowed)
         if (uris.isEmpty()) return
         waiting.addAll(uris)
-        channel.invokeMethod("shared", null)
+        if (dartHasAsked) channel.invokeMethod("shared", null)
     }
 
     fun close() {
